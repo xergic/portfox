@@ -6,7 +6,7 @@
 
 <p align="center">
   A macOS menu bar app that shows what is listening on your local ports,<br>
-  which project it belongs to, and lets you stop it.
+  which project and which coding agent it belongs to, and lets you stop it.
 </p>
 
 <p align="center">
@@ -18,11 +18,13 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/popover-dark.png">
-    <img src="docs/images/popover-light.png" width="404" alt="The Portfox menu bar popover, listing dev servers grouped by project, one started by Claude Code, and the databases running beside them, each with its port">
+    <img src="docs/images/popover-light.png" width="404" alt="The Portfox menu bar popover, listing dev servers grouped by project, each marked with the logo of the coding agent that started it, one whose Antigravity session ended, and the databases running beside them, each with its port">
   </picture>
 </p>
 
 Discovery works from processes, not from port numbers, so custom ports need no configuration.
+
+Agents leave servers behind. Portfox marks every server Claude Code, Codex, Antigravity, OpenCode, Gemini CLI, Cursor or Grok Build started, tells you when that agent's session has ended, and stops everything left behind in one click.
 
 ## Install
 
@@ -115,9 +117,29 @@ A searchable, filterable service list sits on the left. The right pane shows eve
 
 The row Portfox would actually signal on Stop is badged "stops here".
 
-## Duplicate servers
+## Agent servers
 
-A server Claude Code or Codex started carries the agent's session in its environment. When that session ends and the server keeps running, the row reads "Claude Code · ended" or "Codex · ended" in place of Orphaned. The badge's tooltip and the dashboard name the session by its title when the agent recorded one. Claude Code's comes from `~/.claude/projects`, Codex's from `~/.codex/session_index.jsonl`. Restart is not offered for such a server, the same as for an orphan.
+A server an agent started carries the agent's mark in its row. Portfox finds the agent two ways. The agent's own process sits above the server: `claude`, `codex`, `agy`, `opencode`, `grok`, `cursor-agent`, or `node` running `gemini`. Or the server's environment carries the variable the agent sets on everything it runs, such as `CODEX_THREAD_ID` or `ANTIGRAVITY_AGENT=1`. The environment is what still names the agent after its session is gone.
+
+The Cursor and Antigravity apps are never matched by themselves. A server you start by hand in Cursor's terminal has the same parent as one its agent starts, so only the agent's variable counts.
+
+When the session ends and the server keeps running, the mark turns amber and reads "Ended". Portfox remembers the agent it saw above a server, by pid and start time, so it can tell when that exact session exits even for agents that leave no pid behind. Otherwise a session counts as ended only once no process of that agent runs at all. Gemini CLI runs as `node`, so its sessions are never called ended. Restart is not offered for such a server, the same as for an orphan.
+
+The badge's tooltip and the dashboard name the session by its title when the agent recorded one. Claude Code's comes from `~/.claude/projects`, Codex's from `~/.codex/session_index.jsonl`. Settings > Appearance > *Agent badges* switches the marks back to names.
+
+The agent marks come from [LobeHub Icons](https://github.com/lobehub/lobe-icons) (MIT). The trademarks belong to their owners.
+
+### Left behind
+
+When any row is marked Orphaned, Ended or Duplicate, a bar above the footer counts them and offers one Stop for all of them. It arms on the first press and fires on the second, like Stop All. Ignored services are never stopped from it.
+
+### Agent leftovers
+
+Not everything an agent leaves running holds a port. A `vitest --watch`, a `tsc -w` or an MCP server whose session crashed keeps running too. Turn on *Show agent leftovers* in Settings > Filtering, and a *Left running by agents* section lists every process that launchd adopted after its launcher exited and that carries an agent's variable in its environment. Each row shows the agent, the project, the memory it holds, and a Stop button on hover.
+
+Codex kills a command's background children when the command ends, so a Codex leftover only shows up when something daemonized itself.
+
+## Duplicate servers
 
 A dev server running a second time from the same folder gets a Duplicate badge. That usually means an agent started `pnpm dev` without noticing it was already up, and the copy took the next port. The oldest process is the original and keeps its row clean. The dashboard names the port the original is on.
 
@@ -138,15 +160,17 @@ Settings live in a sheet inside the dashboard, replacing the old Settings window
 - **Automatic refresh loop**: poll listening TCP sockets while a window is open. Off stops the timer entirely. With every window closed the loop drops to one scan a minute, which is only there to keep the menu bar count current.
 - **Polling interval**: 1s, 2s or 5s, used while a window is open. Disabled while automatic refresh is off.
 - **Show count in menu bar**: draw the number of active services next to the icon. Off leaves the glyph alone.
+- **Agent badges**: Icon or Name, how a row shows the agent that started it. Icon is the default. Orphaned is a word in both.
 - **Service list layout**: Service or Project, which fact leads each row. Daemons and databases always stay service-first, since their resolved project is an accident of where they run.
 - **Show uptime**: how long each service has been running, beside its folder. Read at scan time, so it ages in jumps rather than counting seconds.
 - **Show CPU usage**: percent of one core, listener and workers together, as Activity Monitor counts it. It is measured between two scans, so it stays blank with the refresh loop off.
 - **Show all listeners**: include background system ports such as CUPS or mDNSResponder.
+- **Show agent leftovers**: list processes a coding agent left running that hold no port. Off by default. See [Agent leftovers](#agent-leftovers).
 - **Hide infrastructure and daemons**: leave out databases, daemons and anything without a project, and drop them from the counts. Hides the whole *Infrastructure & Daemons* section and the dashboard's DB chip along with it. Like ignoring, it is a preference of the app, so `portfox-scan` still lists them.
 - **Group related services by project**: fold sibling repositories under their shared parent directory.
 - **Ignored services**: the list of services you have hidden, each with a remove button. Right-click any service and choose *Ignore Service* to add one. Ignored services leave the popover, the dashboard, the menu bar count and the memory total. An ignored service that is running can also be un-ignored from the *Ignored* chip in the dashboard sidebar.
 - **Warn about memory use**: one banner when a dev server passes a limit (2, 4 or 8 GB), or all of them together pass one (8 to 24 GB). A server counts its workers. On by default, but it never asks for notification permission by itself, so it posts only once banners are allowed. It keeps measuring with every window closed, once a minute, so it needs the automatic refresh loop.
-- **Warn about idle agent servers**: one banner with a Stop button when a server Claude Code or Codex started has been idle for an hour, or 30 minutes to 8 hours if you pick another limit. Idle means under 1% CPU, workers included, and no new connection to its port. Sleep does not count. Portfox never stops it on its own. Same notification rules as the memory warning. Once a server is idle for half the limit, its row shows how long, such as "Idle 45m". That label needs no notification permission.
+- **Warn about idle agent servers**: one banner with a Stop button when a server a coding agent started has been idle for an hour, or 30 minutes to 8 hours if you pick another limit. Idle means under 1% CPU, workers included, and no new connection to its port. Sleep does not count. Portfox never stops it on its own. Same notification rules as the memory warning. Once a server is idle for half the limit, its row shows how long, such as "Idle 45m". That label needs no notification permission.
 - **Editor** and **Terminal**: which app *Open in…* uses. Only apps installed on this Mac are listed. The editor opens the repository, the terminal opens the directory the service actually runs in.
 - **Launch at login**: start Portfox automatically when you log in.
 - **Share anonymous usage data**: send anonymous usage counts to TelemetryDeck. On by default. See [Privacy](#privacy).
@@ -195,6 +219,7 @@ swift run portfox-scan             # grouped service list, the popover's view
 swift run portfox-scan --raw       # every listener with pid, port, exe, argv, cwd
 swift run portfox-scan --diagnose  # explain how each listener was resolved
 swift run portfox-scan --all       # include listeners classified as system noise
+swift run portfox-scan --leftovers # processes an agent left running without a port
 swift run portfox-scan --json      # machine readable
 swift run portfox-scan --stop 3000 # SIGTERM the service on a port
 ```
@@ -291,7 +316,7 @@ Only the official release builds report. The TelemetryDeck app ID is injected by
 
 ## Contributing
 
-Portfox will be open sourced. Issues and pull requests are welcome now.
+Portfox is open source under the MIT license. Issues and pull requests are welcome.
 
 ### Getting set up
 
