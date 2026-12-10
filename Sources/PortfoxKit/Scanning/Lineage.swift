@@ -87,6 +87,19 @@ public enum ServiceOrigin: Sendable, Hashable {
     }
 }
 
+/// The agent process seen above a server while both ran. Remembered by the
+/// agent's pid and start time, so once the agent exits the server can be called
+/// ended exactly, for agents that leave no pid in the environment, and for a
+/// platform binary such as `/usr/bin/python3`, whose environment macOS withholds.
+struct AgentLauncher: Sendable {
+    let kind: AgentKind
+    let process: ProcessSnapshot
+
+    func isAlive(in tree: ProcessTree) -> Bool {
+        tree.process(process.pid)?.identity == process.identity
+    }
+}
+
 /// Where a service came from: the agent that launched it, or the fact that
 /// whatever launched it is gone.
 public enum Lineage {
@@ -95,16 +108,23 @@ public enum Lineage {
     public static let ancestorDepth = 12
 
     /// Who started a service. An ended session outranks Orphaned, since it
-    /// names what died. `liveness` answers for the marker's session: alive,
-    /// gone, or nil when it cannot be told.
+    /// names what died. `remembered` is the agent seen above the server on an
+    /// earlier scan, checked by pid and start time, so it answers exactly where
+    /// a marker can only guess. `liveness` answers for the marker's session:
+    /// alive, gone, or nil when it cannot be told.
     public static func origin(
         isOrphaned: Bool,
         isUserManaged: Bool,
         liveAncestor: AgentKind?,
+        remembered: (kind: AgentKind, alive: Bool)? = nil,
         marker: AgentSessionMarker?,
         liveness: (AgentSessionMarker) -> Bool?
     ) -> ServiceOrigin? {
         guard isOrphaned || isUserManaged else { return nil }
+        if let remembered {
+            if remembered.alive { return isOrphaned ? .orphaned : .agent(remembered.kind) }
+            return .agentEnded(remembered.kind)
+        }
         let session = marker.map { ($0, liveness($0)) }
         if let live = liveAncestor ?? session.flatMap({ $0.1 == true ? $0.0.kind : nil }) {
             return isOrphaned ? .orphaned : .agent(live)
@@ -136,6 +156,11 @@ public enum Lineage {
     /// root walk refuses to cross.
     public static func agent(among ancestors: [ProcessSnapshot]) -> AgentKind? {
         ancestors.lazy.compactMap(AgentKind.of).first
+    }
+
+    /// The nearest agent process among the ancestors, for `AgentLauncher`.
+    static func agentProcess(among ancestors: [ProcessSnapshot]) -> (kind: AgentKind, process: ProcessSnapshot)? {
+        ancestors.lazy.compactMap { process in AgentKind.of(process).map { ($0, process) } }.first
     }
 
     /// Whether launchd adopted the service's root because its launcher died, and

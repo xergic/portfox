@@ -151,6 +151,11 @@ public actor ServiceRepository {
     private var containerCache: (containers: [ContainerSnapshot], expires: ContinuousClock.Instant)?
     private let containerCacheTTL: Duration
 
+    /// The agent seen above each listener, keyed by the listener's identity.
+    /// Not a cache, since nothing can rebuild it once the agent is gone, so
+    /// `forgetEverything` leaves it alone and only a listener exiting drops it.
+    private var launchers: [String: AgentLauncher] = [:]
+
     /// Most recent tree, kept so a Force Stop can reach descendants that have
     /// already reparented to launchd.
     private var lastTree: ProcessTree?
@@ -170,12 +175,17 @@ public actor ServiceRepository {
         /// both, keep the row from turning orphaned, and leave Stop aimed at a
         /// launcher that no longer exists.
         let roots: [ProcessSnapshot]
+        /// Every remembered agent that was alive at scan time. One exiting
+        /// turns its servers ended, and nothing about their sockets or roots
+        /// has to move for that: the shell above a server can outlive its agent.
+        let agents: [ProcessSnapshot]
 
-        init(sockets: Set<ListeningSocket>, options: ScanOptions, result: ScanResult) {
+        init(sockets: Set<ListeningSocket>, options: ScanOptions, result: ScanResult, agents: [ProcessSnapshot]) {
             self.sockets = sockets
             self.options = options
             self.result = result
             self.roots = Array(Set(result.everyService.filter(\.hasHostProcess).map(\.rootProcess)))
+            self.agents = agents
         }
     }
 
@@ -243,9 +253,10 @@ public actor ServiceRepository {
         let hasForwarder = listenerPIDs.contains { tree.process($0).map(ContainerRuntime.isForwarder) ?? false }
         let containers = hasForwarder ? await containerInventory() : []
 
-        let services = await withVersions(
-            assembleServices(sockets: sockets, listenerPIDs: listenerPIDs, tree: tree, containers: containers)
-        )
+        let assembled = assembleServices(sockets: sockets, listenerPIDs: listenerPIDs, tree: tree, containers: containers)
+        let liveListeners = Set(listenerPIDs.compactMap { tree.process($0)?.identity })
+        launchers = launchers.filter { liveListeners.contains($0.key) }
+        let services = await withVersions(assembled)
         let visible = services.filter { options.showAllListeners || $0.classification != .systemNoise }
         let hidden = services.filter { !options.showAllListeners && $0.classification == .systemNoise }
 
@@ -262,21 +273,25 @@ public actor ServiceRepository {
             hidden: hidden
         )
 
-        lastRun = CompletedScan(sockets: socketSet, options: options, result: result)
+        let liveAgents = Set(launchers.values.filter { $0.isAlive(in: tree) }.map(\.process))
+        lastRun = CompletedScan(sockets: socketSet, options: options, result: result, agents: Array(liveAgents))
         return ScanUpdate(result: result, tree: tree, didRebuild: true)
     }
 
-    /// One `proc_pidinfo` per root per tick, a few microseconds each, paid
-    /// deliberately. A root that is gone, recycled or reparented forces a rebuild.
+    /// One `proc_pidinfo` per root and per live agent per tick, a few
+    /// microseconds each, paid deliberately. A root that is gone, recycled or
+    /// reparented forces a rebuild, and so does an agent that is gone.
     private func anyRootMoved(since last: CompletedScan) -> Bool {
-        last.roots.contains { root in
-            guard let info = inspector.bsdInfo(pid: root.pid) else { return true }
-            let identity = ProcessSnapshot.identity(
-                pid: root.pid,
-                startTime: Date(timeIntervalSince1970: TimeInterval(info.pbi_start_tvsec))
-            )
-            return identity != root.identity || pid_t(info.pbi_ppid) != root.parentPID
-        }
+        last.roots.contains { moved($0, orReparented: true) } || last.agents.contains { moved($0, orReparented: false) }
+    }
+
+    private func moved(_ process: ProcessSnapshot, orReparented: Bool) -> Bool {
+        guard let info = inspector.bsdInfo(pid: process.pid) else { return true }
+        let identity = ProcessSnapshot.identity(
+            pid: process.pid,
+            startTime: Date(timeIntervalSince1970: TimeInterval(info.pbi_start_tvsec))
+        )
+        return identity != process.identity || (orReparented && pid_t(info.pbi_ppid) != process.parentPID)
     }
 
     /// Memory and CPU for the pids the caller asked about, sampled fresh. One
@@ -368,29 +383,6 @@ public actor ServiceRepository {
         }
     }
 
-    /// A listener whose ancestor is also a listener in the same directory is part
-    /// of that ancestor's service, not a service of its own. This is what folds
-    /// `workerd` into the `wrangler` process that spawned it.
-    ///
-    /// Two rules keep this from over-merging. The walk stops at a shell, terminal
-    /// or application bundle, so a dev server is never absorbed into the editor
-    /// that happens to sit above it. And both working directories must be known
-    /// and equal, because an unknown directory is not evidence of anything.
-    public static func representative(for pid: pid_t, listenerPIDs: Set<pid_t>, tree: ProcessTree) -> pid_t {
-        guard let start = tree.process(pid), let directory = start.workingDirectory else { return pid }
-        var best = pid
-
-        for ancestor in tree.ancestors(of: pid) {
-            guard ProcessRole.of(ancestor) != .boundary else { break }
-            guard listenerPIDs.contains(ancestor.pid),
-                  ancestor.uid == start.uid,
-                  ancestor.workingDirectory == directory
-            else { continue }
-            best = ancestor.pid
-        }
-        return best
-    }
-
     /// One process usually produces one service. A container forwarder produces
     /// one per container it publishes for, plus a residual row for any port no
     /// container claimed.
@@ -457,10 +449,18 @@ public actor ServiceRepository {
         let classification = classifier.classify(
             process: listener, detection: detection, project: project, ports: isOrphaned ? [] : ports
         )
+        let agentAbove = Lineage.agentProcess(among: ancestors)
+        if let agentAbove {
+            launchers[listener.identity] = AgentLauncher(kind: agentAbove.kind, process: agentAbove.process)
+        }
+        let remembered = agentAbove == nil
+            ? launchers[listener.identity].map { (kind: $0.kind, alive: $0.isAlive(in: tree)) }
+            : nil
         let origin = Lineage.origin(
             isOrphaned: isOrphaned,
             isUserManaged: classification.isUserManaged,
-            liveAncestor: Lineage.agent(among: ancestors),
+            liveAncestor: agentAbove?.kind,
+            remembered: remembered,
             marker: listener.agentSession,
             liveness: { Lineage.liveness(of: $0, tree: tree, runningNames: self.inspector.runningProcessNames) }
         )
@@ -512,28 +512,6 @@ public actor ServiceRepository {
             project: project,
             container: container
         )
-    }
-
-    /// Debug and inspector ports are never the port a user wants to see.
-    static let demotedPorts: Set<Int> = [9229, 9230, 9231, 5858, 6499, 19001]
-    /// macOS hands out ephemeral source ports from here up.
-    static let ephemeralPortFloor = 49152
-
-    static func primarySocket(from sockets: [ListeningSocket], type: ServiceType) -> ListeningSocket {
-        precondition(!sockets.isEmpty, "a service is only built from at least one socket")
-
-        // A default port ranks by its position in the type's list rather than by
-        // its number, so Mailpit shows its web UI on 8025 and not SMTP on 1025.
-        func rank(_ socket: ListeningSocket) -> (Int, Int) {
-            if let preference = type.defaultPorts.firstIndex(of: socket.port) {
-                return (0, preference)
-            }
-            if demotedPorts.contains(socket.port) { return (3, socket.port) }
-            if socket.port >= ephemeralPortFloor { return (2, socket.port) }
-            return (1, socket.port)
-        }
-
-        return sockets.min { rank($0) < rank($1) } ?? sockets[0]
     }
 
     private func split(_ services: [RunningService]) -> (project: [RunningService], standalone: [RunningService]) {

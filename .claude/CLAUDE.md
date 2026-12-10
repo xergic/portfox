@@ -195,6 +195,14 @@ saying "ended" about a live session is worse than saying nothing. Session titles
 they change mid-session, so `AppState.sessionTitles` holds them, filled off the
 main actor.
 
+**A launcher seen once is remembered.** `ServiceRepository.launchers` keeps the
+nearest agent process above each listener, keyed by the listener's identity, and
+checks it by pid and start time once the server has left the agent's tree. That
+beats every marker guess, so it ranks first in `Lineage.origin`. It is not a
+cache: `forgetEverything` leaves it alone, and only the listener exiting drops it.
+Each agent alive at the last rebuild is also checked every tick, because a shell
+above a server can outlive its agent and leave nothing else moved.
+
 **Every tick reads each service root once, on purpose.** A root can die or be
 adopted by launchd without a socket moving: an ending agent session kills the
 shell, a `pnpm` exits and leaves its `node`. `anyRootMoved` costs one

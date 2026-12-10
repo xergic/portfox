@@ -289,6 +289,7 @@ struct SessionOriginTests {
         isOrphaned: Bool = false,
         isUserManaged: Bool = true,
         liveAncestor: AgentKind? = nil,
+        remembered: (kind: AgentKind, alive: Bool)? = nil,
         marker: AgentSessionMarker?,
         alive: [ProcessSnapshot] = [],
         running: Set<String> = []
@@ -297,6 +298,7 @@ struct SessionOriginTests {
             isOrphaned: isOrphaned,
             isUserManaged: isUserManaged,
             liveAncestor: liveAncestor,
+            remembered: remembered,
             marker: marker,
             liveness: { Lineage.liveness(of: $0, tree: ProcessTree(processes: alive), runningNames: { running }) }
         )
@@ -345,6 +347,31 @@ struct SessionOriginTests {
         let openCode = AgentSessionMarker(kind: .openCode, sessionID: "ses_1", agentPID: nil)
         #expect(origin(marker: openCode, running: ["opencode"]) == nil)
         #expect(origin(marker: openCode, running: ["zsh"]) == .agentEnded(.openCode))
+    }
+
+    @Test("a remembered agent that exited ends the session even while another codex runs")
+    func rememberedAgentEnded() {
+        let codex = AgentSessionMarker(kind: .codex, sessionID: "t1", agentPID: nil)
+        #expect(origin(remembered: (.codex, false), marker: codex, running: ["codex"]) == .agentEnded(.codex))
+        #expect(origin(isOrphaned: true, remembered: (.codex, false), marker: nil) == .agentEnded(.codex))
+    }
+
+    @Test("a remembered agent still alive keeps a server that left its tree")
+    func rememberedAgentAlive() {
+        #expect(origin(remembered: (.openCode, true), marker: nil) == .agent(.openCode))
+    }
+
+    @Test("a remembered launcher is alive only while its pid keeps the same start time")
+    func launcherIdentity() {
+        let codex = process(42, parent: 1, executable: "/opt/homebrew/bin/codex")
+        let launcher = AgentLauncher(kind: .codex, process: codex)
+        let recycled = ProcessSnapshot(
+            pid: 42, parentPID: 1, uid: 501, startTime: Date(timeIntervalSince1970: 2_000), executablePath: "/bin/zsh"
+        )
+
+        #expect(launcher.isAlive(in: ProcessTree(processes: [codex])))
+        #expect(!launcher.isAlive(in: ProcessTree(processes: [recycled])))
+        #expect(!launcher.isAlive(in: ProcessTree(processes: [])))
     }
 
     @Test("an ended session replaces Orphaned")
