@@ -11,6 +11,8 @@ Run from the repository root:  python3 Tools/fetch-icons.py
 import json
 import pathlib
 import re
+import shutil
+import subprocess
 import sys
 import urllib.error
 import urllib.request
@@ -113,21 +115,26 @@ LIGHT_APPEARANCE_INK = "1B1B1F"
 
 DESTINATION = pathlib.Path("App/Portfox/Resources/Assets.xcassets/Services")
 
-# AgentKind.rawValue -> LobeHub Icons name. simple-icons carries no OpenAI,
-# Antigravity or Grok mark, so the agents come from one set that has all of them,
-# pinned so a redraw upstream cannot change a badge unseen. The single-colour
-# variants, rendered as templates: the badge tints them, so an ended session's
-# mark turns the warning colour and both appearances work from one file.
+# AgentKind.rawValue -> (LobeHub Icons name, colour). simple-icons carries no
+# OpenAI, Antigravity or Grok mark, so the agents come from one set that has all
+# of them, pinned so a redraw upstream cannot change a badge unseen.
+# A colour of None is the single-colour mark as a template, which the badge draws
+# in the text colour, so one file serves both appearances. "color" takes the
+# vendor's colour variant as drawn. Codex's colour variant is an app-icon tile
+# with a small mark inside, so its single-colour mark gets the tile's gradient.
 LOBEHUB = "https://unpkg.com/@lobehub/icons-static-svg@1.107.0/icons/{}.svg"
+CODEX_GRADIENT = ("#B1A7FF", "#7A9DFF", "#3941FF")
 AGENT_ICONS = {
-    "claudeCode": "claude",
-    "codex": "codex",
-    "antigravity": "antigravity",
-    "openCode": "opencode",
-    "geminiCLI": "gemini",
-    "cursor": "cursor",
-    "grokBuild": "grok",
+    "claudeCode": ("claude", "color"),
+    "codex": ("codex", CODEX_GRADIENT),
+    "antigravity": ("antigravity", "color"),
+    "openCode": ("opencode", None),
+    "geminiCLI": ("gemini", "color"),
+    "cursor": ("cursor", None),
+    "grokBuild": ("grok", None),
 }
+# Points the badge draws a mark at, for the PNG fallback below.
+AGENT_POINTS = 16
 AGENT_DESTINATION = pathlib.Path("App/Portfox/Resources/Assets.xcassets/Agents")
 
 CONTENTS = {
@@ -239,21 +246,42 @@ def spaced_arcs(path: str) -> str:
     return "".join(out).strip()
 
 
-def write_agent_imageset(kind: str, name: str, svg: str) -> None:
+def write_agent_imageset(kind: str, name: str, svg: str, colour) -> None:
     """`1em` sizes and `currentColor` mean nothing to the asset compiler."""
     svg = re.sub(r'\sd="([^"]*)"', lambda match: f' d="{spaced_arcs(match.group(1))}"', svg)
     svg = re.sub(r'\s(height|width)="1em"', r' \1="24"', svg)
-    svg = re.sub(r'\sstyle="[^"]*"', "", svg).replace('fill="currentColor"', 'fill="#000000"')
+    svg = re.sub(r'\sstyle="[^"]*"', "", svg)
+    if isinstance(colour, tuple):
+        stops = "".join(f'<stop offset="{i / (len(colour) - 1):g}" stop-color="{c}"/>' for i, c in enumerate(colour))
+        gradient = f'<defs><linearGradient gradientUnits="userSpaceOnUse" id="fill" x1="12" x2="12" y1="0" y2="24">{stops}</linearGradient></defs>'
+        svg = svg.replace('fill="currentColor"', 'fill="url(#fill)"').replace("</svg>", f"{gradient}</svg>")
+    else:
+        svg = svg.replace('fill="currentColor"', 'fill="#000000"')
     imageset = AGENT_DESTINATION / f"agent-{kind}.imageset"
-    imageset.mkdir(parents=True, exist_ok=True)
-    (imageset / f"{name}.svg").write_text(svg)
-    for stale in imageset.glob("*.svg"):
-        if stale.name != f"{name}.svg":
-            stale.unlink()
+    if imageset.exists():
+        shutil.rmtree(imageset)
+    imageset.mkdir(parents=True)
+    # CoreSVG ignores filters, and Antigravity's mark is blurred colour blobs, so
+    # a filtered mark ships as PNGs that librsvg renders.
+    if "<filter" in svg:
+        images = []
+        for scale in (1, 2, 3):
+            filename = f"{name}@{scale}x.png"
+            subprocess.run(
+                ["rsvg-convert", "-w", str(AGENT_POINTS * scale), "-o", str(imageset / filename)],
+                input=svg.encode(), check=True,
+            )
+            images.append({"filename": filename, "idiom": "universal", "scale": f"{scale}x"})
+    else:
+        (imageset / f"{name}.svg").write_text(svg)
+        images = [{"filename": f"{name}.svg", "idiom": "universal"}]
     contents = {
         **CONTENTS,
-        "images": [{"filename": f"{name}.svg", "idiom": "universal"}],
-        "properties": {"preserves-vector-representation": True, "template-rendering-intent": "template"},
+        "images": images,
+        "properties": {
+            "preserves-vector-representation": True,
+            "template-rendering-intent": "template" if colour is None else "original",
+        },
     }
     (imageset / "Contents.json").write_text(json.dumps(contents, indent=2))
 
@@ -264,12 +292,13 @@ def fetch_agents() -> list[tuple[str, str]]:
         json.dumps({"info": {"author": "xcode", "version": 1}, "properties": {"provides-namespace": False}}, indent=2)
     )
     failures: list[tuple[str, str]] = []
-    for kind, name in AGENT_ICONS.items():
+    for kind, (name, colour) in AGENT_ICONS.items():
+        variant = f"{name}-color" if colour == "color" else name
         try:
-            write_agent_imageset(kind, name, fetch(LOBEHUB.format(name)).decode())
+            write_agent_imageset(kind, name, fetch(LOBEHUB.format(variant)).decode(), colour)
             print(f"{kind:14} {name}")
         except urllib.error.HTTPError as error:
-            failures.append((kind, f"{name}.svg: HTTP {error.code}"))
+            failures.append((kind, f"{variant}.svg: HTTP {error.code}"))
     failures += [(kind, "not in AGENT_ICONS") for kind in agent_kinds() if kind not in AGENT_ICONS]
     return failures
 

@@ -96,17 +96,19 @@ struct OriginBadge: View {
     var body: some View {
         Group {
             if style == .icon, let agent = origin.agent {
-                HStack(spacing: 3) {
+                // No chrome behind the mark: a wash under a brand colour halves its
+                // contrast. Brand marks keep their colours, single-colour ones are
+                // templates and take the text colour.
+                HStack(spacing: 4) {
                     Image(agent.iconAssetName)
                         .resizable()
-                        .renderingMode(.template)
-                        .frame(width: 10, height: 10)
-                        .padding(.vertical, 1)
+                        .scaledToFit()
+                        .frame(width: 12, height: 12)
+                        .foregroundStyle(Theme.primaryText)
                     if origin.isAbandoned {
-                        Text("Ended").badgeText()
+                        TintedBadge(text: "Ended", tint: tint)
                     }
                 }
-                .badgeChrome(tint: tint)
                 .fixedSize()
             } else {
                 TintedBadge(text: origin.label, tint: tint)

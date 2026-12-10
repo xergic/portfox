@@ -427,12 +427,16 @@ not fit at its ideal width. The one-line variant is `fixedSize` horizontally,
 because squeezed it truncated a service name rather than falling back. A badge is
 never dropped for room: an origin or container badge is a warning.
 
-**An agent badge is a template mark in the badge's tint.** The marks are LobeHub's
-single-colour SVGs, pinned in `fetch-icons.py`, because simple-icons has no
-OpenAI, Antigravity or Grok mark. Tinting is what turns an ended session's mark
-the warning colour. "Agent badges: Name" brings back the words, and Orphaned is a
-word in both styles. A new `AgentKind` fails `CatalogueGuardTests` until it has a
-mark. The version beside the folder gives way only to a badge with words in it.
+**An agent badge is the bare mark, never a wash behind it.** A tinted fill under
+a brand colour halved its contrast. The marks are LobeHub's, pinned in
+`fetch-icons.py`, because simple-icons has no OpenAI, Antigravity or Grok mark.
+Claude, Codex, Gemini and Antigravity keep their brand colours; the rest are
+templates in the text colour. Antigravity ships as PNGs, because its mark is
+blurred blobs and CoreSVG ignores filters, so the script needs `rsvg-convert`.
+An ended session is the mark plus a warning-tinted "Ended" word. "Agent badges:
+Name" brings back the words, and Orphaned is a word in both styles. A new
+`AgentKind` fails `CatalogueGuardTests` until it has a mark. The version beside
+the folder gives way only to a badge with words in it.
 
 **Text on an accent fill uses `onAccent`, never `background`.** Standing in
 `background` for it worked only while there was one appearance. `accent` is the
