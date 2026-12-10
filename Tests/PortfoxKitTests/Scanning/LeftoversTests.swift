@@ -72,7 +72,7 @@ struct LeftoversTests {
     func displayName() {
         let vitest = process(30, group: 20, arguments: ["node", "/repo/node_modules/.bin/vitest"])
         func leftover(_ type: ServiceType) -> LeftoverProcess {
-            LeftoverProcess(root: vitest, agent: .codex, sessionEnded: false, type: type, project: nil, pids: [30])
+            LeftoverProcess(root: vitest, origin: .agent(.codex), type: type, project: nil, pids: [30])
         }
         #expect(leftover(.node).displayName == "vitest")
         #expect(leftover(.unknown).displayName == "vitest")
@@ -83,7 +83,7 @@ struct LeftoversTests {
     func ordering() {
         func leftover(_ pid: pid_t, ended: Bool, started: TimeInterval) -> LeftoverProcess {
             LeftoverProcess(
-                root: process(pid, group: 1, started: started), agent: .codex, sessionEnded: ended,
+                root: process(pid, group: 1, started: started), origin: ended ? .agentEnded(.codex) : .agent(.codex),
                 type: .unknown, project: nil, pids: [pid]
             )
         }
@@ -92,5 +92,13 @@ struct LeftoversTests {
             leftover(3, ended: true, started: 2_000)
         ])
         #expect(sorted.map(\.root.pid) == [3, 2, 1])
+    }
+
+    @Test("Stop refuses a leftover whose subtree has started listening, before any signal")
+    func stopRefusesListener() async throws {
+        let me = try #require(ProcessInspector().snapshot(pid: getpid()))
+        let leftover = LeftoverProcess(root: me, origin: .agent(.codex), type: .unknown, project: nil, pids: [me.pid])
+        let outcome = await ProcessController().stop(leftover, listeners: [me.pid])
+        #expect(outcome == .refused(reason: "process that now listens on a port"))
     }
 }

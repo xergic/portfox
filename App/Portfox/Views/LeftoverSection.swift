@@ -10,7 +10,7 @@ struct LeftoverSection: View {
 
     var body: some View {
         let items = state.leftovers.items
-        if !items.isEmpty {
+        if state.leftovers.isEnabled, !items.isEmpty {
             VStack(alignment: .leading, spacing: 2) {
                 SectionHeader(title: "Left running by agents", trailing: items.count == 1 ? "1 process" : "\(items.count) processes")
                 RowList(items) { LeftoverRow(leftover: $0, forcedHover: forcesHover) }
@@ -35,7 +35,7 @@ private struct LeftoverRow: View {
                         .font(.portName)
                         .foregroundStyle(Theme.primaryText)
                         .lineLimit(1)
-                    OriginBadge(origin: origin, style: state.agentBadgeStyle)
+                    OriginBadge(origin: leftover.origin, style: state.agentBadgeStyle)
                 }
                 if let folder = leftover.project?.name ?? leftover.root.workingDirectoryURL?.lastPathComponent {
                     Text(folder)
@@ -50,10 +50,8 @@ private struct LeftoverRow: View {
                 IconButton(symbol: "stop.fill", tint: Theme.danger, help: "Stop") {
                     Task { await state.stop(leftover) }
                 }
-            } else if let bytes = state.leftovers.memoryByID[leftover.id] {
-                Text(ByteFormat.short(bytes))
-                    .font(.portSubtitle)
-                    .foregroundStyle(Theme.tertiaryText)
+            } else {
+                LeftoverMemoryLabel(id: leftover.id)
             }
         }
         .padding(.horizontal, Theme.Metrics.listRowPaddingH)
@@ -66,8 +64,18 @@ private struct LeftoverRow: View {
         .help(leftover.root.command)
         .opacity(state.leftovers.busyIDs.contains(leftover.id) ? 0.5 : 1)
     }
+}
 
-    private var origin: ServiceOrigin {
-        leftover.sessionEnded ? .agentEnded(leftover.agent) : .agent(leftover.agent)
+/// A leaf, so a memory sample redraws this label and not the row.
+private struct LeftoverMemoryLabel: View {
+    @Environment(AppState.self) private var state
+    let id: String
+
+    var body: some View {
+        if let bytes = state.leftovers.memoryByID[id] {
+            Text(ByteFormat.short(bytes))
+                .font(.portSubtitle)
+                .foregroundStyle(Theme.tertiaryText)
+        }
     }
 }

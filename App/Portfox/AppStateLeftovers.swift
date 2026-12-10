@@ -3,9 +3,11 @@ import PortfoxKit
 
 @MainActor
 extension AppState {
+    /// A full refresh rather than the leftover read alone, so the socket set a
+    /// leftover is checked against is current even with automatic refresh off.
     func setShowsLeftovers(_ enabled: Bool) {
         leftovers.setEnabled(enabled)
-        Task { await refreshLeftovers() }
+        if enabled { Task { await refresh(.afterAction) } }
     }
 
     /// Every tick, because a leftover appears without any socket moving. Costs
@@ -14,6 +16,8 @@ extension AppState {
         guard leftovers.isEnabled else { return }
         let found = await repository.leftovers()
         let sampled = await repository.sampleTasks(of: Set(found.flatMap(\.pids)))
+        // Switched off while the reads were in flight.
+        guard leftovers.isEnabled else { return }
         let memory = found.reduce(into: [String: UInt64]()) { memory, leftover in
             memory[leftover.id] = leftover.pids.reduce(0) { $0 + (sampled[$1]?.residentBytes ?? 0) }
         }
@@ -21,24 +25,19 @@ extension AppState {
     }
 
     /// No Force Stop: a leftover has no row state to carry "stubborn" between
-    /// scans, and one that ignores SIGTERM is rare enough to name its pid.
+    /// scans, and one that ignores SIGTERM is rare. The message names no pid to
+    /// `kill -9`, since by the time it is typed the pid may be someone else's.
+    /// One `lsof` first, because a leftover that started listening is a service.
     func stop(_ leftover: LeftoverProcess) async {
         leftovers.setBusy(leftover, true)
         defer { leftovers.setBusy(leftover, false) }
-        let outcome = await controller.stop(leftover, tree: await repository.processTree())
+        let listeners = await Task.detached { Set(((try? ListenerScanner().scan()) ?? []).map(\.pid)) }.value
+        let outcome = await controller.stop(leftover, listeners: listeners)
         await refreshLeftovers()
-        let name = leftover.displayName
-        switch outcome {
-        case .exited, .notFound:
-            break
-        case .exitedLeavingChildren(let pids):
-            report("\(name) stopped. PID \(pids.map(String.init).joined(separator: ", ")) ignored the stop signal.")
-        case .stillRunning:
-            report("\(name) ignored the stop signal. Run kill -9 \(leftover.root.pid) to force it.")
-        case .notPermitted:
-            report("\(name) belongs to another user, so Portfox cannot stop it.")
-        case .refused(let reason):
-            report("Portfox will not signal a \(reason).")
+        if case .stillRunning = outcome {
+            report("\(leftover.displayName) ignored the stop signal and is still running.")
+        } else if let problem = Self.message(for: outcome, name: leftover.displayName) {
+            report(problem)
         }
     }
 }

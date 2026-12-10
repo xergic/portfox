@@ -92,9 +92,8 @@ struct CLI {
         let leftovers = await repository.leftovers()
         print("\(leftovers.count) leftovers\n")
         for leftover in leftovers {
-            let state = leftover.sessionEnded ? " · ended" : ""
             let folder = leftover.project?.name ?? leftover.root.workingDirectory ?? ""
-            print("pid \(leftover.root.pid)\t\(leftover.displayName) · \(leftover.agent.displayName)\(state) · \(folder)")
+            print("pid \(leftover.root.pid)\t\(leftover.displayName) · \(leftover.origin.label.lowercased()) · \(folder)")
             print("\t\(leftover.root.command)")
         }
     }

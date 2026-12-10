@@ -327,8 +327,10 @@ read, five on a measured machine, cached by identity like every detailed process
 
 **A leftover needs an agent marker in its own environment.** Being orphaned is not
 enough, or every crash reporter and helper would be listed. An agent's own binary,
-a shell, an app bundle and a system binary never qualify. Anything with a pid that
-listens is a service and is left out.
+an interactive shell, an app bundle and a system binary never qualify. A `sh -c`
+wrapper does, because it is the root of the leftover beneath it. Anything with a
+pid that listens is a service and is left out, and Stop checks that again with a
+fresh `lsof` and a fresh tree, since the scan's may be older than the leftover.
 
 **Its memory lives in `LeftoverStore.memoryByID`, not in `LeftoverProcess`,** for
 the same reason `ProcessMetrics` stays out of `ScanResult`.

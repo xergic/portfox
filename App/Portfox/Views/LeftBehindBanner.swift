@@ -8,10 +8,12 @@ import SwiftUI
 struct LeftBehindBanner: View {
     @Environment(AppState.self) private var state
 
-    @State private var isArmed = false
+    /// The rows the armed question names. Cleared when the set moves.
+    @State private var armedIDs: Set<String>?
 
     var body: some View {
-        let count = state.leftBehindServices.count
+        let ids = Set(state.leftBehindServices.map(\.id))
+        let count = ids.count
         if count > 0 {
             HStack(spacing: 6) {
                 Image(systemName: "exclamationmark.triangle.fill")
@@ -20,16 +22,16 @@ struct LeftBehindBanner: View {
                     .foregroundStyle(Theme.primaryText)
                 Spacer(minLength: 8)
                 Button {
-                    guard isArmed else {
-                        isArmed = true
+                    guard let armed = armedIDs else {
+                        armedIDs = ids
                         return
                     }
-                    isArmed = false
-                    Task { await state.stopLeftBehind() }
+                    armedIDs = nil
+                    Task { await state.stopLeftBehind(confirmed: armed) }
                 } label: {
-                    Text(isArmed ? "Stop \(count)?" : "Stop")
+                    Text(armedIDs.map { "Stop \($0.count)?" } ?? "Stop")
                         .fontWeight(.semibold)
-                        .foregroundStyle(isArmed ? Theme.danger : Theme.accentText)
+                        .foregroundStyle(armedIDs == nil ? Theme.accentText : Theme.danger)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -40,8 +42,9 @@ struct LeftBehindBanner: View {
             .background(Theme.warning.opacity(0.12))
             .help("Their agent session ended, their launcher exited, or the same server already runs on another port")
             .onHover { hovering in
-                if !hovering { isArmed = false }
+                if !hovering { armedIDs = nil }
             }
+            .onChange(of: ids) { armedIDs = nil }
         }
     }
 }

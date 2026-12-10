@@ -58,7 +58,8 @@ public enum AgentKind: String, Sendable, Hashable, Codable, CaseIterable {
             ?? process.arguments.first.flatMap({ byName[($0 as NSString).lastPathComponent] }) {
             return kind
         }
-        guard process.arguments.count > 1 else { return nil }
+        // Only under a JavaScript runtime, so `python3 ./gemini` in some repo is not the agent.
+        guard ["node", "bun"].contains(process.executableName), process.arguments.count > 1 else { return nil }
         return byScript[(process.arguments[1] as NSString).lastPathComponent]
     }
 }
@@ -119,25 +120,21 @@ public enum Lineage {
     public static let ancestorDepth = 12
 
     /// Who started a service. An ended session outranks Orphaned, since it
-    /// names what died. `remembered` is the agent seen above the server on an
-    /// earlier scan, checked by pid and start time, so it answers exactly where
-    /// a marker can only guess. `liveness` answers for the marker's session:
-    /// alive, gone, or nil when it cannot be told.
+    /// names what died. `launcher` is the agent seen above the server, on this
+    /// scan or an earlier one, checked by pid and start time, so it answers
+    /// exactly where a marker can only guess. `liveness` answers for the
+    /// marker's session: alive, gone, or nil when it cannot be told.
     public static func origin(
         isOrphaned: Bool,
         isUserManaged: Bool,
-        liveAncestor: AgentKind?,
-        remembered: (kind: AgentKind, alive: Bool)? = nil,
+        launcher: (kind: AgentKind, alive: Bool)?,
         marker: AgentSessionMarker?,
         liveness: (AgentSessionMarker) -> Bool?
     ) -> ServiceOrigin? {
         guard isOrphaned || isUserManaged else { return nil }
-        if let remembered {
-            if remembered.alive { return isOrphaned ? .orphaned : .agent(remembered.kind) }
-            return .agentEnded(remembered.kind)
-        }
+        if let launcher, !launcher.alive { return .agentEnded(launcher.kind) }
         let session = marker.map { ($0, liveness($0)) }
-        if let live = liveAncestor ?? session.flatMap({ $0.1 == true ? $0.0.kind : nil }) {
+        if let live = launcher?.kind ?? session.flatMap({ $0.1 == true ? $0.0.kind : nil }) {
             return isOrphaned ? .orphaned : .agent(live)
         }
         if let (marker, alive) = session, alive == false { return .agentEnded(marker.kind) }
@@ -191,14 +188,20 @@ public enum Lineage {
         cwdProject: ProjectSnapshot?,
         executableProject: @autoclosure () -> ProjectSnapshot?
     ) -> Bool {
-        guard root.parentPID == 1,
-              let group = root.processGroupID, group != root.pid, tree.process(group) == nil,
+        guard isAdoptedFromDeadLauncher(root, tree: tree),
               category != .database, category != .infrastructure, category != .agent,
               let executable = root.resolvedExecutablePath,
               !isPackagedExecutable(executable)
         else { return false }
 
         return isUserProject(cwdProject) || isUserProject(executableProject())
+    }
+
+    /// launchd adopted it and its group leader is gone, so whatever started it
+    /// has exited. Needs only the skeleton, which is why leftovers test it first.
+    static func isAdoptedFromDeadLauncher(_ process: ProcessSnapshot, tree: ProcessTree) -> Bool {
+        guard process.parentPID == 1, let group = process.processGroupID else { return false }
+        return group != process.pid && tree.process(group) == nil
     }
 
     private static func isUserProject(_ project: ProjectSnapshot?) -> Bool {

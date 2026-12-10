@@ -24,6 +24,20 @@ public struct AgentSessionMarker: Hashable, Codable, Sendable {
     /// own shell, and only Grok's terminals set it to `1`. Each variable was
     /// read from a real child of that agent, except `GEMINI_CLI` and
     /// `CURSOR_AGENT`, which come from the vendors' documentation.
+    private struct Flag {
+        let name: Substring
+        let kind: AgentKind
+        let session: Substring?
+    }
+
+    private static let flagged = [
+        Flag(name: "GROK_AGENT", kind: .grokBuild, session: "GROK_SESSION_ID"),
+        Flag(name: "ANTIGRAVITY_AGENT", kind: .antigravity, session: "ANTIGRAVITY_CONVERSATION_ID"),
+        Flag(name: "OPENCODE", kind: .openCode, session: "OPENCODE_SESSION_ID"),
+        Flag(name: "GEMINI_CLI", kind: .geminiCLI, session: nil),
+        Flag(name: "CURSOR_AGENT", kind: .cursor, session: nil),
+    ]
+
     init?(environment entries: [String]) {
         var values: [Substring: Substring] = [:]
         for entry in entries {
@@ -36,16 +50,8 @@ public struct AgentSessionMarker: Hashable, Codable, Sendable {
 
         if let thread = value("CODEX_THREAD_ID") {
             self.init(kind: .codex, sessionID: thread, agentPID: nil)
-        } else if values["GROK_AGENT"] == "1" {
-            self.init(kind: .grokBuild, sessionID: value("GROK_SESSION_ID"), agentPID: nil)
-        } else if values["ANTIGRAVITY_AGENT"] == "1" {
-            self.init(kind: .antigravity, sessionID: value("ANTIGRAVITY_CONVERSATION_ID"), agentPID: nil)
-        } else if values["OPENCODE"] == "1" {
-            self.init(kind: .openCode, sessionID: value("OPENCODE_SESSION_ID"), agentPID: nil)
-        } else if values["GEMINI_CLI"] == "1" {
-            self.init(kind: .geminiCLI, sessionID: nil, agentPID: nil)
-        } else if values["CURSOR_AGENT"] == "1" {
-            self.init(kind: .cursor, sessionID: nil, agentPID: nil)
+        } else if let flagged = Self.flagged.first(where: { values[$0.name] == "1" }) {
+            self.init(kind: flagged.kind, sessionID: flagged.session.flatMap(value), agentPID: nil)
         } else if values["CLAUDECODE"] == "1", let session = value("CLAUDE_CODE_SESSION_ID") {
             self.init(kind: .claudeCode, sessionID: session, agentPID: value("CLAUDE_PID").flatMap { pid_t($0) })
         } else {

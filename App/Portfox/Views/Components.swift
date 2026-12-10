@@ -101,14 +101,12 @@ struct OriginBadge: View {
                         .resizable()
                         .renderingMode(.template)
                         .frame(width: 10, height: 10)
+                        .padding(.vertical, 1)
                     if origin.isAbandoned {
-                        Text("Ended").font(.portBadge).textCase(.uppercase).tracking(0.45)
+                        Text("Ended").badgeText()
                     }
                 }
-                .foregroundStyle(tint)
-                .padding(.horizontal, 4)
-                .padding(.vertical, 2)
-                .background(RoundedRectangle(cornerRadius: Theme.Metrics.badgeRadius, style: .continuous).fill(tint.opacity(0.16)))
+                .badgeChrome(tint: tint)
                 .fixedSize()
             } else {
                 TintedBadge(text: origin.label, tint: tint)
@@ -148,12 +146,20 @@ struct TintedBadge: View {
 
     var body: some View {
         Text(text)
-            .font(.portBadge)
+            .badgeText()
             .lineLimit(1)
             .fixedSize(horizontal: fixesSize, vertical: false)
-            .textCase(.uppercase)
-            .tracking(0.45)
-            .foregroundStyle(tint)
+            .badgeChrome(tint: tint)
+    }
+}
+
+private extension View {
+    func badgeText() -> some View {
+        font(.portBadge).textCase(.uppercase).tracking(0.45)
+    }
+
+    func badgeChrome(tint: Color) -> some View {
+        foregroundStyle(tint)
             .padding(.horizontal, 4)
             .padding(.vertical, 1)
             .background(

@@ -9,10 +9,9 @@ import Foundation
 public struct LeftoverProcess: Identifiable, Hashable, Sendable {
     public var id: String { root.identity }
     public let root: ProcessSnapshot
-    public let agent: AgentKind
-    /// The agent's session is known to be gone. False while it runs, and when
-    /// that cannot be told, the same as `ServiceOrigin.agentEnded`.
-    public let sessionEnded: Bool
+    /// `.agentEnded` once the session is known to be gone, `.agent` while it
+    /// runs or when that cannot be told. Never `.orphaned`.
+    public let origin: ServiceOrigin
     /// `.unknown` when no detector recognises the command.
     public let type: ServiceType
     public let project: ProjectSnapshot?
@@ -21,15 +20,13 @@ public struct LeftoverProcess: Identifiable, Hashable, Sendable {
 
     public init(
         root: ProcessSnapshot,
-        agent: AgentKind,
-        sessionEnded: Bool,
+        origin: ServiceOrigin,
         type: ServiceType,
         project: ProjectSnapshot?,
         pids: [pid_t]
     ) {
         self.root = root
-        self.agent = agent
-        self.sessionEnded = sessionEnded
+        self.origin = origin
         self.type = type
         self.project = project
         self.pids = pids
@@ -66,12 +63,9 @@ public struct LeftoverProcess: Identifiable, Hashable, Sendable {
 /// Finds leftovers in two passes, so the expensive reads happen only for the
 /// handful of processes that pass the cheap one.
 public enum Leftovers {
-    /// launchd adopted it and its group leader is gone, so whatever started it
-    /// has exited. The same test `Lineage.isOrphaned` opens with, on the
-    /// skeleton alone. On a measured machine five processes passed it.
+    /// On a measured machine five processes passed this.
     static func isCandidate(_ process: ProcessSnapshot, tree: ProcessTree, uid: uid_t) -> Bool {
-        guard process.parentPID == 1, process.uid == uid, let group = process.processGroupID else { return false }
-        return group != process.pid && tree.process(group) == nil
+        process.uid == uid && Lineage.isAdoptedFromDeadLauncher(process, tree: tree)
     }
 
     /// The marker that makes a candidate an agent's leftover, or nil. An
@@ -91,7 +85,7 @@ public enum Leftovers {
     /// Ended sessions first, since those are the ones nothing will ever stop.
     static func sorted(_ leftovers: [LeftoverProcess]) -> [LeftoverProcess] {
         leftovers.sorted { lhs, rhs in
-            if lhs.sessionEnded != rhs.sessionEnded { return lhs.sessionEnded }
+            if lhs.origin.isAbandoned != rhs.origin.isAbandoned { return lhs.origin.isAbandoned }
             return (lhs.root.startTime ?? .distantPast) > (rhs.root.startTime ?? .distantPast)
         }
     }

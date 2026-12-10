@@ -84,6 +84,16 @@ struct AgentAttributionTests {
         #expect(agent(above: 30, in: tree) == .geminiCLI)
     }
 
+    @Test("a script named gemini under another runtime is not Gemini CLI")
+    func geminiNeedsNode() {
+        let tree = ProcessTree(processes: [
+            process(10, parent: 1, executable: "/opt/homebrew/bin/python3", arguments: ["python3", "/repo/gemini"]),
+            process(20, parent: 10, executable: node, arguments: ["node", "vite"])
+        ])
+
+        #expect(agent(above: 20, in: tree) == nil)
+    }
+
     @Test(
         "an IDE above a server is not an agent, because a person types into the same terminal",
         arguments: [
@@ -288,8 +298,7 @@ struct SessionOriginTests {
     private func origin(
         isOrphaned: Bool = false,
         isUserManaged: Bool = true,
-        liveAncestor: AgentKind? = nil,
-        remembered: (kind: AgentKind, alive: Bool)? = nil,
+        launcher: (kind: AgentKind, alive: Bool)? = nil,
         marker: AgentSessionMarker?,
         alive: [ProcessSnapshot] = [],
         running: Set<String> = []
@@ -297,8 +306,7 @@ struct SessionOriginTests {
         Lineage.origin(
             isOrphaned: isOrphaned,
             isUserManaged: isUserManaged,
-            liveAncestor: liveAncestor,
-            remembered: remembered,
+            launcher: launcher,
             marker: marker,
             liveness: { Lineage.liveness(of: $0, tree: ProcessTree(processes: alive), runningNames: { running }) }
         )
@@ -306,8 +314,8 @@ struct SessionOriginTests {
 
     @Test("a live agent above the server is that agent")
     func liveAncestorIsAgent() {
-        #expect(origin(liveAncestor: .claudeCode, marker: claudeMarker) == .agent(.claudeCode))
-        #expect(origin(liveAncestor: .codex, marker: nil) == .agent(.codex))
+        #expect(origin(launcher: (.claudeCode, true), marker: claudeMarker) == .agent(.claudeCode))
+        #expect(origin(launcher: (.codex, true), marker: nil) == .agent(.codex))
     }
 
     @Test("a marker with no agent left alive is an ended session")
@@ -352,13 +360,13 @@ struct SessionOriginTests {
     @Test("a remembered agent that exited ends the session even while another codex runs")
     func rememberedAgentEnded() {
         let codex = AgentSessionMarker(kind: .codex, sessionID: "t1", agentPID: nil)
-        #expect(origin(remembered: (.codex, false), marker: codex, running: ["codex"]) == .agentEnded(.codex))
-        #expect(origin(isOrphaned: true, remembered: (.codex, false), marker: nil) == .agentEnded(.codex))
+        #expect(origin(launcher: (.codex, false), marker: codex, running: ["codex"]) == .agentEnded(.codex))
+        #expect(origin(isOrphaned: true, launcher: (.codex, false), marker: nil) == .agentEnded(.codex))
     }
 
     @Test("a remembered agent still alive keeps a server that left its tree")
     func rememberedAgentAlive() {
-        #expect(origin(remembered: (.openCode, true), marker: nil) == .agent(.openCode))
+        #expect(origin(launcher: (.openCode, true), marker: nil) == .agent(.openCode))
     }
 
     @Test("a remembered launcher is alive only while its pid keeps the same start time")
@@ -387,6 +395,6 @@ struct SessionOriginTests {
     @Test("a row that is neither user-managed nor orphaned gets no origin")
     func notUserManagedNoMarkerOrigin() {
         #expect(origin(isUserManaged: false, marker: claudeMarker) == nil)
-        #expect(origin(isUserManaged: false, liveAncestor: .claudeCode, marker: nil) == nil)
+        #expect(origin(isUserManaged: false, launcher: (.claudeCode, true), marker: nil) == nil)
     }
 }

@@ -65,9 +65,16 @@ public struct ProcessController: Sendable {
         return await terminate(target, tree: tree)
     }
 
-    /// The same SIGTERM, grace period and orphan sweep, aimed at a leftover's root.
-    public func stop(_ leftover: LeftoverProcess, tree: ProcessTree? = nil) async -> Outcome {
-        await terminate(leftover.root, tree: tree)
+    /// The same SIGTERM, grace period and orphan sweep, aimed at a leftover's
+    /// root. Leftovers are read on their own cadence, so the scan's tree may be
+    /// older than the leftover, and a recycled pid in it would point the sweep
+    /// at a stranger. The tree is read fresh, and a subtree that has started
+    /// listening since is a service now and is refused.
+    public func stop(_ leftover: LeftoverProcess, listeners: Set<pid_t>) async -> Outcome {
+        let tree = ProcessTree(processes: inspector.processSkeleton())
+        let subtree = [leftover.root.pid] + tree.descendants(of: leftover.root.pid).map(\.pid)
+        if subtree.contains(where: listeners.contains) { return .refused(reason: "process that now listens on a port") }
+        return await terminate(leftover.root, tree: tree)
     }
 
     private func terminate(_ target: ProcessSnapshot, tree: ProcessTree?) async -> Outcome {

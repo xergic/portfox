@@ -524,19 +524,24 @@ final class AppState {
     /// service can legitimately have died in a sibling's orphan sweep.
     func record(_ outcome: ProcessController.Outcome, for service: RunningService) -> String? {
         switch outcome {
-        case .exited, .notFound:
-            stubbornServiceIDs.remove(service.id)
+        case .stillRunning: stubbornServiceIDs.insert(service.id)
+        case .exited, .notFound, .exitedLeavingChildren: stubbornServiceIDs.remove(service.id)
+        case .notPermitted, .refused: break
+        }
+        return Self.message(for: outcome, name: service.displayName)
+    }
+
+    /// Nil for `stillRunning`, which a service row answers with Force Stop.
+    static func message(for outcome: ProcessController.Outcome, name: String) -> String? {
+        switch outcome {
+        case .exited, .notFound, .stillRunning:
             return nil
         case .exitedLeavingChildren(let pids):
-            stubbornServiceIDs.remove(service.id)
             let list = pids.map(String.init).joined(separator: ", ")
             let plural = pids.count == 1 ? "" : "es"
-            return "\(service.displayName) stopped. \(pids.count) child process\(plural) ignored the stop signal: PID \(list)."
-        case .stillRunning:
-            stubbornServiceIDs.insert(service.id)
-            return nil
+            return "\(name) stopped. \(pids.count) child process\(plural) ignored the stop signal: PID \(list)."
         case .notPermitted:
-            return "\(service.displayName) belongs to another user, so Portfox cannot stop it."
+            return "\(name) belongs to another user, so Portfox cannot stop it."
         case .refused(let reason):
             return "Portfox will not signal a \(reason)."
         }

@@ -13,8 +13,10 @@ extension AppState {
         }
     }
 
-    func stopLeftBehind() async {
-        await stopEach(leftBehindServices)
+    /// Only the rows the user confirmed that still qualify, so a set that moved
+    /// between the two presses never stops a server the question did not name.
+    func stopLeftBehind(confirmed ids: Set<String>) async {
+        await stopEach(leftBehindServices.filter { ids.contains($0.id) })
     }
 
     /// Stops every service under one project heading.

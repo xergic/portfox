@@ -36,8 +36,6 @@ final class LeftoverStore {
     func update(_ leftovers: [LeftoverProcess], memory: [String: UInt64]) {
         if leftovers != items { items = leftovers }
         if memory != memoryByID { memoryByID = memory }
-        let live = Set(leftovers.map(\.id))
-        if !busyIDs.isSubset(of: live) { busyIDs.formIntersection(live) }
     }
 
     func setBusy(_ leftover: LeftoverProcess, _ busy: Bool) {

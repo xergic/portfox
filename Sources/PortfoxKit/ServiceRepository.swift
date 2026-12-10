@@ -263,7 +263,8 @@ public actor ServiceRepository {
     /// Processes an agent left running that hold no port. Read on its own
     /// cadence rather than inside `refresh`, because one appears without any
     /// socket moving, which is exactly when `refresh` returns early. One sysctl
-    /// for the skeleton, and libproc only for the few candidates, cached by
+    /// for the skeleton, a second only when a marker without a pid needs the
+    /// running names, and libproc only for the few candidates, cached by
     /// identity like every other detailed process.
     public func leftovers() -> [LeftoverProcess] {
         var tree = ProcessTree(processes: inspector.processSkeleton())
@@ -290,9 +291,12 @@ public actor ServiceRepository {
             let project = process.workingDirectoryURL.flatMap { cachedProject(for: $0) }
             let type = engine.detect(DetectionContext(process: process, project: project, ports: [])).type
             found.append(LeftoverProcess(
-                root: process, agent: marker.kind, sessionEnded: alive == false, type: type, project: project, pids: pids
+                root: process, origin: alive == false ? .agentEnded(marker.kind) : .agent(marker.kind),
+                type: type, project: project, pids: pids
             ))
         }
+        // Candidates come and go between rebuilds, which are the only other prune.
+        pruneProcessCache(against: tree)
         return Leftovers.sorted(found)
     }
 
@@ -395,14 +399,11 @@ public actor ServiceRepository {
         if let agentAbove {
             launchers[listener.identity] = AgentLauncher(kind: agentAbove.kind, process: agentAbove.process)
         }
-        let remembered = agentAbove == nil
-            ? launchers[listener.identity].map { (kind: $0.kind, alive: $0.isAlive(in: tree)) }
-            : nil
+        let launcher = launchers[listener.identity].map { (kind: $0.kind, alive: $0.isAlive(in: tree)) }
         let origin = Lineage.origin(
             isOrphaned: isOrphaned,
             isUserManaged: classification.isUserManaged,
-            liveAncestor: agentAbove?.kind,
-            remembered: remembered,
+            launcher: launcher,
             marker: listener.agentSession,
             liveness: { Lineage.liveness(of: $0, tree: tree, runningNames: self.inspector.runningProcessNames) }
         )

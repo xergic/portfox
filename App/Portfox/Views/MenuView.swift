@@ -25,7 +25,7 @@ struct MenuView: View {
         VStack(spacing: 0) {
             header(ungrouped: state.result.ungrouped)
 
-            if state.result.services.isEmpty, sections.stoppedPins.isEmpty {
+            if state.result.services.isEmpty, sections.stoppedPins.isEmpty, state.leftovers.items.isEmpty {
                 emptyState
             } else {
                 searchField
