@@ -13,3 +13,18 @@ enum ServiceCellLayout: String, CaseIterable, Sendable {
         }
     }
 }
+
+/// How a row names the agent that started it. The mark is the default because
+/// "Claude Code · ended" took a compact row's room for the version and pushed
+/// long service names onto a second line.
+enum AgentBadgeStyle: String, CaseIterable, Sendable {
+    case icon
+    case name
+
+    var displayName: String {
+        switch self {
+        case .icon: "Icon"
+        case .name: "Name"
+        }
+    }
+}

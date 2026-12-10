@@ -84,14 +84,55 @@ struct ControlBackground: View {
     }
 }
 
-/// Who started a service: an agent, or nobody left alive.
+/// Who started a service: an agent, or nobody left alive. As an icon, a live
+/// agent is its mark alone and an ended one adds the word, both in the badge's
+/// tint, so ending still reads as a warning. Orphaned has no agent to draw and
+/// stays a word in either style.
 struct OriginBadge: View {
     let origin: ServiceOrigin
     var sessionTitle: String?
+    var style: AgentBadgeStyle = .icon
 
     var body: some View {
-        TintedBadge(text: origin.label, tint: origin.isAbandoned ? Theme.warning : Theme.roleBoundary)
-            .help(sessionTitle.map { "Session: \($0)" } ?? "")
+        Group {
+            if style == .icon, let agent = origin.agent {
+                HStack(spacing: 3) {
+                    Image(agent.iconAssetName)
+                        .resizable()
+                        .renderingMode(.template)
+                        .frame(width: 10, height: 10)
+                    if origin.isAbandoned {
+                        Text("Ended").font(.portBadge).textCase(.uppercase).tracking(0.45)
+                    }
+                }
+                .foregroundStyle(tint)
+                .padding(.horizontal, 4)
+                .padding(.vertical, 2)
+                .background(RoundedRectangle(cornerRadius: Theme.Metrics.badgeRadius, style: .continuous).fill(tint.opacity(0.16)))
+                .fixedSize()
+            } else {
+                TintedBadge(text: origin.label, tint: tint)
+            }
+        }
+        .help(help)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(help)
+    }
+
+    /// Whether the badge carries words, which is what crowds a row's version out.
+    static func isWide(_ origin: ServiceOrigin, style: AgentBadgeStyle) -> Bool {
+        style == .name || origin.agent == nil || origin.isAbandoned
+    }
+
+    private var tint: Color { origin.isAbandoned ? Theme.warning : Theme.roleBoundary }
+
+    private var help: String {
+        let what = switch origin {
+        case .orphaned: "Orphaned: its parent exited, so nothing will stop it"
+        case .agent(let agent): "Started by \(agent.displayName)"
+        case .agentEnded(let agent): "Started by \(agent.displayName), and the session has ended"
+        }
+        return [what, sessionTitle.map { "Session: \($0)" }].compactMap(\.self).joined(separator: "\n")
     }
 }
 

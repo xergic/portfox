@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Fetch framework logos from simple-icons into the app asset catalogue.
+"""Fetch framework logos from simple-icons, and coding agent marks from LobeHub
+Icons, into the app asset catalogue.
 
-Icon paths are CC0. The trademarks remain the property of their owners, and are
-used here only to identify the software each service is running.
+simple-icons paths are CC0 and LobeHub Icons are MIT. The trademarks remain the
+property of their owners, and are used here only to identify the software each
+service is running and the agent that started it.
 
 Run from the repository root:  python3 Tools/fetch-icons.py
 """
@@ -111,6 +113,23 @@ LIGHT_APPEARANCE_INK = "1B1B1F"
 
 DESTINATION = pathlib.Path("App/Portfox/Resources/Assets.xcassets/Services")
 
+# AgentKind.rawValue -> LobeHub Icons name. simple-icons carries no OpenAI,
+# Antigravity or Grok mark, so the agents come from one set that has all of them,
+# pinned so a redraw upstream cannot change a badge unseen. The single-colour
+# variants, rendered as templates: the badge tints them, so an ended session's
+# mark turns the warning colour and both appearances work from one file.
+LOBEHUB = "https://unpkg.com/@lobehub/icons-static-svg@1.107.0/icons/{}.svg"
+AGENT_ICONS = {
+    "claudeCode": "claude",
+    "codex": "codex",
+    "antigravity": "antigravity",
+    "openCode": "opencode",
+    "geminiCLI": "gemini",
+    "cursor": "cursor",
+    "grokBuild": "grok",
+}
+AGENT_DESTINATION = pathlib.Path("App/Portfox/Resources/Assets.xcassets/Agents")
+
 CONTENTS = {
     "images": [],
     "info": {"author": "xcode", "version": 1},
@@ -184,6 +203,77 @@ def write_imageset(service: str, slug: str, svg: str, hex_colour: str) -> tuple[
     return light_fill, dark_fill
 
 
+def agent_kinds() -> list[str]:
+    """Every `case` in AgentKind, so a new agent cannot ship without a mark."""
+    source = pathlib.Path("Sources/PortfoxKit/Scanning/Lineage.swift").read_text()
+    body = source.split("public enum AgentKind", 1)[1].split("public var displayName", 1)[0]
+    return re.findall(r"^\s*case (\w+)$", body, re.M)
+
+
+NUMBER = re.compile(r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
+
+
+def spaced_arcs(path: str) -> str:
+    """Minified paths pack an arc's two flags against its next number, as in
+    `a.5.5 0 00-.4.7`. CoreSVG reads `00` as one float and drops the arc, which
+    cost Codex's and Gemini's marks pieces of their outline."""
+    out: list[str] = []
+    i, command, index = 0, "", 0
+    while i < len(path):
+        char = path[i]
+        if char.isalpha():
+            command, index = char, 0
+            out.append(char)
+            i += 1
+        elif char in " ,\t\n":
+            i += 1
+        elif command in "aA" and index % 7 in (3, 4):
+            out.append(f" {char}")
+            index, i = index + 1, i + 1
+        else:
+            number = NUMBER.match(path, i)
+            if number is None:
+                raise ValueError(f"unparseable path at {i}: {path[i:i + 20]!r}")
+            out.append(f" {number.group()}")
+            index, i = index + 1, number.end()
+    return "".join(out).strip()
+
+
+def write_agent_imageset(kind: str, name: str, svg: str) -> None:
+    """`1em` sizes and `currentColor` mean nothing to the asset compiler."""
+    svg = re.sub(r'\sd="([^"]*)"', lambda match: f' d="{spaced_arcs(match.group(1))}"', svg)
+    svg = re.sub(r'\s(height|width)="1em"', r' \1="24"', svg)
+    svg = re.sub(r'\sstyle="[^"]*"', "", svg).replace('fill="currentColor"', 'fill="#000000"')
+    imageset = AGENT_DESTINATION / f"agent-{kind}.imageset"
+    imageset.mkdir(parents=True, exist_ok=True)
+    (imageset / f"{name}.svg").write_text(svg)
+    for stale in imageset.glob("*.svg"):
+        if stale.name != f"{name}.svg":
+            stale.unlink()
+    contents = {
+        **CONTENTS,
+        "images": [{"filename": f"{name}.svg", "idiom": "universal"}],
+        "properties": {"preserves-vector-representation": True, "template-rendering-intent": "template"},
+    }
+    (imageset / "Contents.json").write_text(json.dumps(contents, indent=2))
+
+
+def fetch_agents() -> list[tuple[str, str]]:
+    AGENT_DESTINATION.mkdir(parents=True, exist_ok=True)
+    (AGENT_DESTINATION / "Contents.json").write_text(
+        json.dumps({"info": {"author": "xcode", "version": 1}, "properties": {"provides-namespace": False}}, indent=2)
+    )
+    failures: list[tuple[str, str]] = []
+    for kind, name in AGENT_ICONS.items():
+        try:
+            write_agent_imageset(kind, name, fetch(LOBEHUB.format(name)).decode())
+            print(f"{kind:14} {name}")
+        except urllib.error.HTTPError as error:
+            failures.append((kind, f"{name}.svg: HTTP {error.code}"))
+    failures += [(kind, "not in AGENT_ICONS") for kind in agent_kinds() if kind not in AGENT_ICONS]
+    return failures
+
+
 def main() -> int:
     data = json.loads(fetch(DATA))
     # Slug first, title second. simple-icons carries an explicit `slug` only when
@@ -221,6 +311,8 @@ def main() -> int:
 
         light_fill, dark_fill = write_imageset(service, slug, svg, hex_colour)
         print(f"{service:14} {slug:20} light #{light_fill}  dark #{dark_fill}")
+
+    failures += fetch_agents()
 
     declared = set(ICONS) | set(NO_BRAND_ICON)
     undeclared = [name for name in service_types() if name not in declared]

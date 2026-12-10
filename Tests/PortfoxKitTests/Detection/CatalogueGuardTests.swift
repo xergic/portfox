@@ -61,6 +61,15 @@ struct CatalogueGuardTests {
         }
     }
 
+    @Test("every agent has a bundled badge mark")
+    func everyAgentHasAMark() {
+        let assets = Self.repositoryRoot().appending(path: "App/Portfox/Resources/Assets.xcassets/Agents")
+        for kind in AgentKind.allCases {
+            let imageset = assets.appending(path: "\(kind.iconAssetName).imageset")
+            #expect(FileManager.default.fileExists(atPath: imageset.path), "\(kind.rawValue) has no mark in AGENT_ICONS")
+        }
+    }
+
     @Test("ports listed as a default are never the only evidence")
     func portsAloneIdentifyNothing() {
         // The single most common way to get a confident wrong answer. Anything a

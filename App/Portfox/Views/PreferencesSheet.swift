@@ -207,6 +207,17 @@ struct PreferencesSheet: View {
             }
             PreferenceDivider()
             PreferenceRow(
+                title: "Agent badges",
+                subtitle: "Show the agent that started a server as its logo, or by name"
+            ) {
+                SegmentedControl(
+                    selection: $state.agentBadgeStyle,
+                    options: AgentBadgeStyle.allCases.map { ($0, $0.displayName) },
+                    font: .system(size: 11, weight: .medium)
+                )
+            }
+            PreferenceDivider()
+            PreferenceRow(
                 title: "Compact rows",
                 subtitle: "One line per service, so more fit before the list scrolls"
             ) {

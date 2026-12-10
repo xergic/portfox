@@ -87,6 +87,13 @@ final class AppState {
         didSet { defaults.set(cellLayout.rawValue, forKey: Key.cellLayout) }
     }
 
+    var agentBadgeStyle: AgentBadgeStyle {
+        didSet {
+            guard agentBadgeStyle != oldValue else { return }
+            defaults.set(agentBadgeStyle.rawValue, forKey: Key.agentBadgeStyle)
+        }
+    }
+
     var showsMenuBarCount: Bool {
         didSet { defaults.set(showsMenuBarCount, forKey: Key.showsMenuBarCount) }
     }
@@ -164,6 +171,7 @@ final class AppState {
         static let showAllListeners = "showAllListeners"
         static let groupSiblingRepositories = "groupSiblingRepositories"
         static let cellLayout = "cellLayout"
+        static let agentBadgeStyle = "agentBadgeStyle"
         static let automaticRefresh = "automaticRefresh"
         static let pollingSeconds = "pollingSeconds"
         static let showsMenuBarCount = "showsMenuBarCount"
@@ -237,6 +245,7 @@ final class AppState {
         showAllListeners = defaults.bool(forKey: Key.showAllListeners)
         groupSiblingRepositories = defaults.bool(forKey: Key.groupSiblingRepositories)
         cellLayout = ServiceCellLayout(rawValue: defaults.string(forKey: Key.cellLayout) ?? "") ?? .serviceFirst
+        agentBadgeStyle = AgentBadgeStyle(rawValue: defaults.string(forKey: Key.agentBadgeStyle) ?? "") ?? .icon
         automaticRefresh = defaults.bool(forKey: Key.automaticRefresh)
         pollingSeconds = defaults.integer(forKey: Key.pollingSeconds)
         showsMenuBarCount = defaults.bool(forKey: Key.showsMenuBarCount)
@@ -473,30 +482,11 @@ final class AppState {
         if let problem { lastError = problem }
     }
 
-    /// Stops every service under one project heading.
-    func stopAll(in group: ProjectGroup) async {
-        await stopEach(group.services)
-    }
-
-    /// Stops every dev server on screen, and nothing else.
-    ///
-    /// Databases and daemons are left alone even though they are listed, for the
-    /// reason on `ServiceClass.isUserManaged`. A menu bar button two presses from
-    /// the user's Postgres is a bad trade for a rare want, and Restart already
-    /// draws the same line.
-    func stopAllVisible() async {
-        await stopEach(stoppableServices)
-    }
-
-    var stoppableServices: [RunningService] {
-        result.services.filter(\.classification.isUserManaged)
-    }
-
     /// Concurrent rather than sequential, because each stop waits out a three
     /// second grace period and four in a row would freeze the popover for twelve.
     /// The tree is read once and shared, which is safe because `ProcessController`
     /// re-reads each pid's identity from the kernel immediately before it signals.
-    private func stopEach(_ services: [RunningService]) async {
+    func stopEach(_ services: [RunningService]) async {
         guard !services.isEmpty else { return }
 
         services.forEach(markStopping)
@@ -566,20 +556,6 @@ final class AppState {
         reportFreed([footprint])
         await refresh(.afterAction)
         if let problem { lastError = problem }
-    }
-
-    private func measure(_ service: RunningService, tree: ProcessTree?) -> StopFootprint {
-        let inspector = ProcessInspector()
-        return StopFootprint.measure(
-            service, tree: tree ?? ProcessTree(processes: []), currentIdentity: inspector.currentIdentity
-        ) { inspector.taskSample(pid: $0)?.residentBytes }
-    }
-
-    /// Footprints overlap when two rows share a root, so each pid counts once.
-    private func reportFreed(_ footprints: [StopFootprint]) {
-        let inspector = ProcessInspector()
-        let merged = footprints.reduce(into: [pid_t: StopFootprint.Entry]()) { $0.merge($1.entries) { first, _ in first } }
-        freedMemory.add(StopFootprint(entries: merged).freed { inspector.currentIdentity(pid: $0) == $1 })
     }
 
     func isStubborn(_ service: RunningService) -> Bool { stubbornServiceIDs.contains(service.id) }

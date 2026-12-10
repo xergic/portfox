@@ -1,0 +1,38 @@
+import Foundation
+import PortfoxKit
+
+@MainActor
+extension AppState {
+    /// Stops every service under one project heading.
+    func stopAll(in group: ProjectGroup) async {
+        await stopEach(group.services)
+    }
+
+    /// Stops every dev server on screen, and nothing else.
+    ///
+    /// Databases and daemons are left alone even though they are listed, for the
+    /// reason on `ServiceClass.isUserManaged`. A menu bar button two presses from
+    /// the user's Postgres is a bad trade for a rare want, and Restart already
+    /// draws the same line.
+    func stopAllVisible() async {
+        await stopEach(stoppableServices)
+    }
+
+    var stoppableServices: [RunningService] {
+        result.services.filter(\.classification.isUserManaged)
+    }
+
+    func measure(_ service: RunningService, tree: ProcessTree?) -> StopFootprint {
+        let inspector = ProcessInspector()
+        return StopFootprint.measure(
+            service, tree: tree ?? ProcessTree(processes: []), currentIdentity: inspector.currentIdentity
+        ) { inspector.taskSample(pid: $0)?.residentBytes }
+    }
+
+    /// Footprints overlap when two rows share a root, so each pid counts once.
+    func reportFreed(_ footprints: [StopFootprint]) {
+        let inspector = ProcessInspector()
+        let merged = footprints.reduce(into: [pid_t: StopFootprint.Entry]()) { $0.merge($1.entries) { first, _ in first } }
+        freedMemory.add(StopFootprint(entries: merged).freed { inspector.currentIdentity(pid: $0) == $1 })
+    }
+}

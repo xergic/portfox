@@ -22,6 +22,9 @@ public enum AgentKind: String, Sendable, Hashable, Codable, CaseIterable {
         }
     }
 
+    /// The badge mark in the app's asset catalogue, written by `Tools/fetch-icons.py`.
+    public var iconAssetName: String { "agent-\(rawValue)" }
+
     /// Exact basenames, so `claude-mem`, `codex-code-mode-host` and a
     /// `claude-code@latest` directory never match. Case-sensitive on purpose:
     /// the desktop app's binary is `Claude`, and it is not the CLI. The IDE
@@ -75,6 +78,14 @@ public enum ServiceOrigin: Sendable, Hashable {
         case .orphaned: "Orphaned"
         case .agent(let agent): agent.displayName
         case .agentEnded(let agent): "\(agent.displayName) · ended"
+        }
+    }
+
+    /// The agent named, live or ended. Nil for Orphaned.
+    public var agent: AgentKind? {
+        switch self {
+        case .orphaned: nil
+        case .agent(let agent), .agentEnded(let agent): agent
         }
     }
 

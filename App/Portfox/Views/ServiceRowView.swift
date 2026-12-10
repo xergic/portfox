@@ -187,7 +187,7 @@ struct ServiceRowView: View {
     private var badges: some View {
         HStack(spacing: 4) {
             if let origin = service.origin {
-                OriginBadge(origin: origin, sessionTitle: state.sessionTitle(for: service))
+                OriginBadge(origin: origin, sessionTitle: state.sessionTitle(for: service), style: state.agentBadgeStyle)
             }
             if let idleMinutes {
                 TintedBadge(text: IdleWatch.label(minutes: idleMinutes), tint: Theme.tertiaryText)
@@ -232,9 +232,11 @@ struct ServiceRowView: View {
                     .truncationMode(.tail)
                     .layoutPriority(1)
             }
-            // Gives way to an origin badge. Squeezed beside one, the version
-            // shrank to a lone clipped "@", and the heading already names the project.
-            if let version = service.project?.version, service.origin == nil {
+            // Gives way to an origin badge with words in it. Squeezed beside one,
+            // the version shrank to a lone clipped "@", and the heading already
+            // names the project. A bare agent mark leaves room for it.
+            if let version = service.project?.version,
+               service.origin.map({ !OriginBadge.isWide($0, style: state.agentBadgeStyle) }) ?? true {
                 TrailingFact(text: "@ \(version)", font: .portVersion, fixed: false)
             }
         }

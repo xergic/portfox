@@ -44,7 +44,7 @@ except the README images in `docs/images/` (see Snapshots).
 | `App/Portfox/ExternalApps.swift` | Which editors and terminals are installed, and how to launch one. |
 | `Tests/PortfoxKitTests/` | Tests for the kit only. The app target has none. |
 | `.github/` | CI on every push, the signed release pipeline on a tag. |
-| `Tools/` | `fetch-icons.py` (simple-icons), `make-appicon.swift`, `make-dmg.sh`, `archive.sh`. |
+| `Tools/` | `fetch-icons.py` (simple-icons, LobeHub agent marks), `make-appicon.swift`, `make-dmg.sh`, `archive.sh`. |
 
 ## Architecture
 
@@ -397,6 +397,13 @@ on, a row tries one line inside `ViewThatFits` and takes two when that line does
 not fit at its ideal width. The one-line variant is `fixedSize` horizontally,
 because squeezed it truncated a service name rather than falling back. A badge is
 never dropped for room: an origin or container badge is a warning.
+
+**An agent badge is a template mark in the badge's tint.** The marks are LobeHub's
+single-colour SVGs, pinned in `fetch-icons.py`, because simple-icons has no
+OpenAI, Antigravity or Grok mark. Tinting is what turns an ended session's mark
+the warning colour. "Agent badges: Name" brings back the words, and Orphaned is a
+word in both styles. A new `AgentKind` fails `CatalogueGuardTests` until it has a
+mark. The version beside the folder gives way only to a badge with words in it.
 
 **Text on an accent fill uses `onAccent`, never `background`.** Standing in
 `background` for it worked only while there was one appearance. `accent` is the

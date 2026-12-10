@@ -1,8 +1,8 @@
 import Foundation
 import PortfoxKit
 
-/// The machine `--demo` renders instead of this one: a monorepo with an agent
-/// started server and the daemons most machines carry. The README screenshot
+/// The machine `--demo` renders instead of this one: a monorepo with agent
+/// started servers, one whose session ended, and the daemons most machines carry. The README screenshot
 /// comes from here, so it never shows a real project. The project icon is a
 /// bundled PNG, because a real one is read from the project folder on disk.
 enum SnapshotFixture {
@@ -17,9 +17,14 @@ enum SnapshotFixture {
                 project: project(wishfox, subpath: "web"), origin: .agent(.claudeCode)
             ),
             service(
+                .vite, "7.1.4", pid: 4244, port: 5173,
+                command: ["/opt/homebrew/bin/node", "node_modules/.bin/vite"],
+                project: project(wishfox, subpath: "admin"), origin: .agent(.codex)
+            ),
+            service(
                 .bun, "1.3.2", pid: 4243, port: 4000,
                 command: ["/opt/homebrew/bin/bun", "--watch", "src/index.ts"],
-                project: project(wishfox, subpath: "api")
+                project: project(wishfox, subpath: "api"), origin: .agentEnded(.antigravity)
             )
         ]
         let daemons = [
