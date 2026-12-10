@@ -297,7 +297,7 @@ struct PreferencesSheet: View {
                 title: "Show agent leftovers",
                 subtitle: "List processes a coding agent left running that hold no port, such as a test watcher"
             ) {
-                PreferenceCheckbox(isOn: Binding(get: { state.leftovers.isEnabled }, set: state.setShowsLeftovers))
+                PreferenceCheckbox(isOn: Binding(get: { state.leftovers.isEnabled }, set: { state.setShowsLeftovers($0) }))
             }
             PreferenceDivider()
             PreferenceRow(

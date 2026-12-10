@@ -464,6 +464,12 @@ The popover measures its own list height. Inside a `MenuBarExtra` window a
 
 ## Releases
 
+**Pass a closure, never a `@MainActor` method reference, where SwiftUI wants a
+`@Sendable` one.** `Binding(set: state.setShowsLeftovers)` builds locally on Xcode
+27 but crashes Swift 6.3's optimizer on the CI's Xcode 26 while it emits a
+reabstraction thunk, so the release archive fails while CI stays green.
+`set: { state.setShowsLeftovers($0) }` compiles everywhere.
+
 Push a `vMAJOR.MINOR.PATCH` tag. `.github/workflows/release.yml` archives,
 signs with Developer ID, notarizes, staples, builds the DMG and publishes it.
 `CHANGELOG.md` must have a `## [X.Y.Z]` section first: it is the GitHub release
