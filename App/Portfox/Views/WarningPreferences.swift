@@ -52,7 +52,7 @@ struct WarningPreferences: View {
             return "Rows show idle time. Banners need notifications, which macOS has not allowed for Portfox."
         }
         return blocker(isOn: state.warnsAboutIdleServers)
-            ?? "One banner with a Stop button when a server Claude Code or Codex started has been idle for the time below"
+            ?? "One banner with a Stop button when a server a coding agent started has been idle for the time below"
     }
 
     /// Says why a checked box stays quiet, rather than letting it look broken.

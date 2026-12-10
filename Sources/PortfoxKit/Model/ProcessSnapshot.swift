@@ -73,7 +73,7 @@ public struct ProcessSnapshot: Identifiable, Hashable, Codable, Sendable {
     /// The domain Localfox serves this process at, from `LOCALFOX_HOST` in its
     /// environment. Read from the same buffer as argv, so it costs no syscall.
     public let localfoxDomain: String?
-    /// The Claude Code or Codex session it was started from, from its environment.
+    /// The coding agent session it was started from, from its environment.
     public let agentSession: AgentSessionMarker?
 
     public init(

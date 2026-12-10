@@ -25,6 +25,33 @@ struct AgentSessionMarkerTests {
         #expect(marker?.sessionID == "t1")
     }
 
+    @Test(
+        "each agent's own variables mark its children",
+        arguments: [
+            (["ANTIGRAVITY_AGENT=1", "ANTIGRAVITY_CONVERSATION_ID=c1"], AgentKind.antigravity, "c1" as String?),
+            (["AGENT=1", "OPENCODE=1", "OPENCODE_SESSION_ID=ses_1"], .openCode, "ses_1"),
+            (["GROK_AGENT=1"], .grokBuild, nil),
+            (["GEMINI_CLI=1"], .geminiCLI, nil),
+            (["CURSOR_AGENT=1"], .cursor, nil),
+        ]
+    )
+    func otherAgents(environment: [String], kind: AgentKind, session: String?) {
+        let marker = AgentSessionMarker(environment: environment)
+        #expect(marker == AgentSessionMarker(kind: kind, sessionID: session, agentPID: nil))
+    }
+
+    @Test("an agent run from Claude Code wins over the variables it inherited")
+    func nestedAgentWins() {
+        let claude = ["CLAUDECODE=1", "CLAUDE_CODE_SESSION_ID=abc", "CLAUDE_PID=42"]
+        #expect(AgentSessionMarker(environment: claude + ["ANTIGRAVITY_AGENT=1"])?.kind == .antigravity)
+        #expect(AgentSessionMarker(environment: claude + ["OPENCODE=1"])?.kind == .openCode)
+    }
+
+    @Test("GROK_AGENT naming an agent definition in a user's shell is not a marker")
+    func grokDefinitionIsNotMarker() {
+        #expect(AgentSessionMarker(environment: ["GROK_AGENT=reviewer"]) == nil)
+    }
+
     @Test("a Claude session id without CLAUDECODE=1 is not a marker")
     func claudeNeedsFlag() {
         #expect(AgentSessionMarker(environment: ["CLAUDE_CODE_SESSION_ID=abc"]) == nil)

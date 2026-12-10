@@ -5,28 +5,49 @@ import Foundation
 /// which is how a server can say its session ended rather than just "orphaned".
 public struct AgentSessionMarker: Hashable, Codable, Sendable {
     public let kind: AgentKind
-    public let sessionID: String
-    /// Claude Code's own pid. Codex records none.
+    /// Nil for the agents that mark their children without naming the session.
+    public let sessionID: String?
+    /// Claude Code's own pid. No other agent records one.
     public let agentPID: pid_t?
 
-    public init(kind: AgentKind, sessionID: String, agentPID: pid_t?) {
+    public init(kind: AgentKind, sessionID: String?, agentPID: pid_t?) {
         self.kind = kind
         self.sessionID = sessionID
         self.agentPID = agentPID
     }
 
-    /// Codex wins when both are present: Codex started from Claude Code inherits
-    /// Claude's variables and adds its own, and that is the usual nesting.
+    /// An agent started from another inherits the outer one's variables and
+    /// adds its own, so the order decides who gets the server. Claude Code is
+    /// last because it is the usual outer agent: Codex, OpenCode and the rest
+    /// are run from it far more often than it is run from them. Every flag must
+    /// be exactly `1`: `GROK_AGENT` also names an agent definition in a user's
+    /// own shell, and only Grok's terminals set it to `1`. Each variable was
+    /// read from a real child of that agent, except `GEMINI_CLI` and
+    /// `CURSOR_AGENT`, which come from the vendors' documentation.
     init?(environment entries: [String]) {
         var values: [Substring: Substring] = [:]
         for entry in entries {
             guard let equals = entry.firstIndex(of: "=") else { continue }
             values[entry[..<equals]] = entry[entry.index(after: equals)...]
         }
-        if let thread = values["CODEX_THREAD_ID"], !thread.isEmpty {
-            self.init(kind: .codex, sessionID: String(thread), agentPID: nil)
-        } else if values["CLAUDECODE"] == "1", let session = values["CLAUDE_CODE_SESSION_ID"], !session.isEmpty {
-            self.init(kind: .claudeCode, sessionID: String(session), agentPID: values["CLAUDE_PID"].flatMap { pid_t($0) })
+        func value(_ key: Substring) -> String? {
+            values[key].flatMap { $0.isEmpty ? nil : String($0) }
+        }
+
+        if let thread = value("CODEX_THREAD_ID") {
+            self.init(kind: .codex, sessionID: thread, agentPID: nil)
+        } else if values["GROK_AGENT"] == "1" {
+            self.init(kind: .grokBuild, sessionID: value("GROK_SESSION_ID"), agentPID: nil)
+        } else if values["ANTIGRAVITY_AGENT"] == "1" {
+            self.init(kind: .antigravity, sessionID: value("ANTIGRAVITY_CONVERSATION_ID"), agentPID: nil)
+        } else if values["OPENCODE"] == "1" {
+            self.init(kind: .openCode, sessionID: value("OPENCODE_SESSION_ID"), agentPID: nil)
+        } else if values["GEMINI_CLI"] == "1" {
+            self.init(kind: .geminiCLI, sessionID: nil, agentPID: nil)
+        } else if values["CURSOR_AGENT"] == "1" {
+            self.init(kind: .cursor, sessionID: nil, agentPID: nil)
+        } else if values["CLAUDECODE"] == "1", let session = value("CLAUDE_CODE_SESSION_ID") {
+            self.init(kind: .claudeCode, sessionID: session, agentPID: value("CLAUDE_PID").flatMap { pid_t($0) })
         } else {
             return nil
         }
@@ -47,9 +68,11 @@ public struct AgentSessionTitles: Sendable {
     }
 
     public func title(for marker: AgentSessionMarker) -> String? {
+        guard let session = marker.sessionID else { return nil }
         switch marker.kind {
-        case .claudeCode: claudeTitle(sessionID: marker.sessionID)
-        case .codex: codexTitle(threadID: marker.sessionID)
+        case .claudeCode: return claudeTitle(sessionID: session)
+        case .codex: return codexTitle(threadID: session)
+        case .antigravity, .openCode, .geminiCLI, .cursor, .grokBuild: return nil
         }
     }
 

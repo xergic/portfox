@@ -55,6 +55,53 @@ struct AgentAttributionTests {
     }
 
     @Test(
+        "each agent CLI is recognised by its own binary",
+        arguments: [
+            ("/Users/me/.local/bin/agy", AgentKind.antigravity),
+            ("/opt/homebrew/Cellar/opencode-v2/2.4.5/bin/opencode", .openCode),
+            ("/opt/homebrew/bin/grok", .grokBuild),
+            ("/Users/me/.local/bin/cursor-agent", .cursor),
+        ]
+    )
+    func agentBinaries(executable: String, kind: AgentKind) {
+        let tree = ProcessTree(processes: [
+            process(10, parent: 1, executable: executable),
+            process(20, parent: 10, executable: "/bin/zsh", arguments: ["/bin/zsh", "-c", "pnpm dev"]),
+            process(30, parent: 20, executable: node, arguments: ["node", "vite"])
+        ])
+
+        #expect(agent(above: 30, in: tree) == kind)
+    }
+
+    @Test("Gemini CLI runs as node, so its script names it")
+    func geminiScript() {
+        let tree = ProcessTree(processes: [
+            process(10, parent: 1, executable: node, arguments: ["node", "/Users/me/.bun/bin/gemini", "-p", "go"]),
+            process(20, parent: 10, executable: "/bin/bash", arguments: ["bash", "-c", "npm run dev"]),
+            process(30, parent: 20, executable: node, arguments: ["node", "next", "dev"])
+        ])
+
+        #expect(agent(above: 30, in: tree) == .geminiCLI)
+    }
+
+    @Test(
+        "an IDE above a server is not an agent, because a person types into the same terminal",
+        arguments: [
+            "/Applications/Cursor.app/Contents/MacOS/Cursor",
+            "/Applications/Antigravity.app/Contents/MacOS/Antigravity"
+        ]
+    )
+    func ideIsNotAgent(executable: String) {
+        let tree = ProcessTree(processes: [
+            process(10, parent: 1, executable: executable),
+            process(20, parent: 10, executable: "/bin/zsh"),
+            process(30, parent: 20, executable: node, arguments: ["node", "vite"])
+        ])
+
+        #expect(agent(above: 30, in: tree) == nil)
+    }
+
+    @Test(
         "a name that only contains an agent's name is not that agent",
         arguments: [
             "/Users/me/.claude/plugins/cache/thedotmack/claude-mem/13.15.2/bin/claude-mem",
@@ -284,6 +331,20 @@ struct SessionOriginTests {
         #expect(origin(marker: codex, running: ["codex"]) == nil)
         #expect(origin(isOrphaned: true, marker: codex, running: ["codex"]) == .orphaned)
         #expect(origin(marker: codex, running: ["zsh"]) == .agentEnded(.codex))
+    }
+
+    @Test("an agent with no process name to check is never called ended")
+    func geminiNeverEnded() {
+        let gemini = AgentSessionMarker(kind: .geminiCLI, sessionID: nil, agentPID: nil)
+        #expect(origin(marker: gemini, running: ["zsh"]) == nil)
+        #expect(origin(isOrphaned: true, marker: gemini, running: ["zsh"]) == .orphaned)
+    }
+
+    @Test("an OpenCode session is ended once no opencode runs")
+    func openCodeEnded() {
+        let openCode = AgentSessionMarker(kind: .openCode, sessionID: "ses_1", agentPID: nil)
+        #expect(origin(marker: openCode, running: ["opencode"]) == nil)
+        #expect(origin(marker: openCode, running: ["zsh"]) == .agentEnded(.openCode))
     }
 
     @Test("an ended session replaces Orphaned")

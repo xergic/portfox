@@ -1,27 +1,62 @@
 import Foundation
 
-/// A coding agent CLI that can sit above a dev server it started.
-public enum AgentKind: String, Sendable, Hashable, Codable {
+/// A coding agent that can sit above a dev server it started.
+public enum AgentKind: String, Sendable, Hashable, Codable, CaseIterable {
     case claudeCode
     case codex
+    case antigravity
+    case openCode
+    case geminiCLI
+    case cursor
+    case grokBuild
 
     public var displayName: String {
         switch self {
         case .claudeCode: "Claude Code"
         case .codex: "Codex"
+        case .antigravity: "Antigravity"
+        case .openCode: "OpenCode"
+        case .geminiCLI: "Gemini CLI"
+        case .cursor: "Cursor"
+        case .grokBuild: "Grok Build"
         }
     }
 
     /// Exact basenames, so `claude-mem`, `codex-code-mode-host` and a
     /// `claude-code@latest` directory never match. Case-sensitive on purpose:
-    /// the desktop app's binary is `Claude`, and it is not the CLI.
-    private static let byName: [String: AgentKind] = ["claude": .claudeCode, "codex": .codex]
+    /// the desktop app's binary is `Claude`, and it is not the CLI. The IDE
+    /// apps are absent on purpose too: a server typed into Cursor's terminal by
+    /// hand has `Cursor` above it exactly as an agent's does, so the IDE agents
+    /// are known only by their environment markers.
+    private static let byName: [String: AgentKind] = [
+        "claude": .claudeCode, "codex": .codex, "agy": .antigravity,
+        "opencode": .openCode, "grok": .grokBuild, "cursor-agent": .cursor,
+    ]
 
-    static func of(name: String) -> AgentKind? { byName[name] }
+    /// Agents that ship as a script, so the process is `node` and only argv[1] names them.
+    private static let byScript: [String: AgentKind] = ["gemini": .geminiCLI]
+
+    /// The kernel's process names that mean a session of this agent may still
+    /// run. Nil when no name can tell: Gemini CLI runs as `node`.
+    var processNames: Set<String>? {
+        switch self {
+        case .claudeCode: ["claude"]
+        case .codex: ["codex"]
+        case .antigravity: ["agy", "Antigravity"]
+        case .openCode: ["opencode"]
+        case .geminiCLI: nil
+        case .cursor: ["cursor-agent", "Cursor"]
+        case .grokBuild: ["grok"]
+        }
+    }
 
     static func of(_ process: ProcessSnapshot) -> AgentKind? {
-        byName[process.executableName]
-            ?? process.arguments.first.flatMap { byName[($0 as NSString).lastPathComponent] }
+        if let kind = byName[process.executableName]
+            ?? process.arguments.first.flatMap({ byName[($0 as NSString).lastPathComponent] }) {
+            return kind
+        }
+        guard process.arguments.count > 1 else { return nil }
+        return byScript[(process.arguments[1] as NSString).lastPathComponent]
     }
 }
 
@@ -80,15 +115,18 @@ public enum Lineage {
 
     /// Whether a marker's agent still runs, checked beyond the ancestors because
     /// a daemonized server has left the agent's tree while the session runs.
-    /// Claude Code's recorded pid answers exactly. Codex records none, so its
-    /// session is gone only when no `codex` runs at all, and unknown otherwise.
+    /// Claude Code's recorded pid answers exactly. The others record none, so a
+    /// session is gone only when no process of that agent runs at all, and
+    /// unknown otherwise. OpenCode keeps a server running between sessions,
+    /// which makes it unknown for as long as that server lives.
     public static func liveness(
         of marker: AgentSessionMarker,
         tree: ProcessTree,
         runningNames: () -> Set<String>
     ) -> Bool? {
         if let pid = marker.agentPID { return tree.process(pid).flatMap(AgentKind.of) == marker.kind }
-        return runningNames().contains { AgentKind.of(name: $0) == marker.kind } ? nil : false
+        guard let names = marker.kind.processNames else { return nil }
+        return names.isDisjoint(with: runningNames()) ? false : nil
     }
 
     /// The nearest agent among a listener's ancestors, nearest first.

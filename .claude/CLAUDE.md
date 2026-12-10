@@ -169,20 +169,28 @@ circuit.
 
 **Origin walks plain ancestors, not `logicalRoot`.** `RunningService.origin` is
 `.agentEnded(...)`, `.orphaned` or `.agent(...)`, in that order. An agent runs commands through a
-shell, which is a boundary. Match the exact basename (`claude`, `codex`), never a
-substring, or `claude-mem` and `codex-code-mode-host` match.
+shell, which is a boundary. Match the exact basename (`claude`, `codex`, `agy`,
+`opencode`, `grok`, `cursor-agent`), never a substring, or `claude-mem` and
+`codex-code-mode-host` match. Gemini CLI is a `node` script, so argv[1] names it.
+Never match an IDE app (`Cursor`, `Antigravity`) as an ancestor: a server typed by
+hand into its terminal has the same ancestry as an agent's.
 
 **An ended session comes from the environment, never from argv.** Claude Code
 sets `CLAUDECODE=1`, `CLAUDE_CODE_SESSION_ID` and `CLAUDE_PID`, Codex sets
-`CODEX_THREAD_ID`. `ProcessInspector.environment(in:)` reads them after the
-arguments, so `grep CODEX_THREAD_ID=x` is not a Codex child. Codex wins when both
-are present, because Codex started from Claude inherits Claude's variables.
+`CODEX_THREAD_ID`, Antigravity `ANTIGRAVITY_AGENT=1`, OpenCode `OPENCODE=1`,
+Grok Build `GROK_AGENT=1`, Gemini CLI `GEMINI_CLI=1` and Cursor `CURSOR_AGENT=1`
+(the last two from vendor docs, the rest read off real children).
+`ProcessInspector.environment(in:)` reads them after the arguments, so
+`grep CODEX_THREAD_ID=x` is not a Codex child. A nested agent inherits the outer
+one's variables, so Claude Code ranks last: it is the usual outer agent.
 A marker with no live agent is `.agentEnded`, which outranks `.orphaned`. Claude
 is alive when it is an ancestor *or* `CLAUDE_PID` is still a `claude`, because a
 daemonized server leaves the tree while the session runs. That is why
-`buildTree` details the marker's pid. Codex records no pid, so a detached Codex
-server is called ended only when no `codex` runs at all (`runningProcessNames`,
-one sysctl). With any Codex open it keeps today's Orphaned or no badge, because
+`buildTree` details the marker's pid. No other agent records a pid, so a detached
+server is called ended only when no process of that agent runs at all
+(`AgentKind.processNames` against `runningProcessNames`, one sysctl). Gemini CLI
+runs as `node`, so it is never called ended. OpenCode keeps a server alive between
+sessions, so it is called ended only once that server is gone too. With any Codex open it keeps today's Orphaned or no badge, because
 saying "ended" about a live session is worse than saying nothing. Session titles stay out of `ScanResult`:
 they change mid-session, so `AppState.sessionTitles` holds them, filled off the
 main actor.
