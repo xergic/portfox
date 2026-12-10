@@ -34,7 +34,10 @@ struct MenuView: View {
                 } else {
                     ScrollViewReader { proxy in
                         MeasuredScrollView(height: $listHeight, scrolls: scrolls) {
-                            ServiceSections(sections: sections, selectedID: selectedID, forcesHover: forcesHover)
+                            ServiceSections(
+                                sections: sections, selectedID: selectedID, forcesHover: forcesHover,
+                                showsLeftovers: query.isEmpty
+                            )
                         }
                         .onChange(of: selectedID) {
                             guard let selectedID else { return }

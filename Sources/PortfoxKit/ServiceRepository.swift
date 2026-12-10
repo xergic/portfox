@@ -1,100 +1,5 @@
 import Foundation
 
-public struct ScanResult: Sendable, Equatable {
-    /// Everything that survived filtering, best first.
-    public let services: [RunningService]
-    /// Project headings for services that belong to a project.
-    public let groups: [ProjectGroup]
-    /// Databases, daemons and anything without a project.
-    public let standalone: [RunningService]
-    /// Agent tooling such as plugin daemons. Never in a project group.
-    public let agentTools: [RunningService]
-    /// Every listener seen, including the ones filtered out.
-    public let allSockets: [ListeningSocket]
-    /// Services rejected by the filter. Shown when "Show all listeners" is on.
-    public let hidden: [RunningService]
-
-    public init(
-        services: [RunningService],
-        groups: [ProjectGroup],
-        standalone: [RunningService],
-        agentTools: [RunningService] = [],
-        allSockets: [ListeningSocket],
-        hidden: [RunningService]
-    ) {
-        self.services = services
-        self.groups = groups
-        self.standalone = standalone
-        self.agentTools = agentTools
-        self.allSockets = allSockets
-        self.hidden = hidden
-    }
-
-    public static let empty = ScanResult(services: [], groups: [], standalone: [], agentTools: [], allSockets: [], hidden: [])
-}
-
-extension ScanResult {
-    /// The same result narrowed to the services that pass `isIncluded`, with the
-    /// project headings and the standalone list rebuilt so neither can reference
-    /// a service that is no longer in `services`.
-    ///
-    /// `allSockets` and `hidden` carry through untouched. They describe the
-    /// machine, not the view, which is why the sidebar footer keeps counting
-    /// every listener the same way it already counts the filtered-out ones.
-    ///
-    /// Returns `self` when nothing was removed, without having allocated. The
-    /// no-op is the common case, and it runs on every redraw of the sidebar.
-    public func keeping(_ isIncluded: (RunningService) -> Bool) -> ScanResult {
-        guard let firstDropped = services.firstIndex(where: { !isIncluded($0) }) else { return self }
-
-        var kept = Array(services[..<firstDropped])
-        kept.append(contentsOf: services[services.index(after: firstDropped)...].filter(isIncluded))
-
-        let allowed = Set(kept.map(\.id))
-        return ScanResult(
-            services: kept,
-            groups: groups
-                .map { ProjectGroup(project: $0.project, services: $0.services.filter { allowed.contains($0.id) }) }
-                .filter { !$0.services.isEmpty },
-            standalone: standalone.filter { allowed.contains($0.id) },
-            agentTools: agentTools.filter { allowed.contains($0.id) },
-            allSockets: allSockets,
-            hidden: hidden
-        )
-    }
-}
-
-extension ScanResult {
-    /// Services that are in no group, not standalone and not an agent tool.
-    /// The split should leave none, but showing one beats silently dropping a
-    /// running server.
-    public var ungrouped: [RunningService] {
-        let placed = Set(
-            groups.flatMap { $0.services.map(\.id) } + standalone.map(\.id) + agentTools.map(\.id)
-        )
-        return services.filter { !placed.contains($0.id) }
-    }
-}
-
-extension ScanResult {
-    /// Every listener the scan saw, whether or not the filter kept it.
-    ///
-    /// The union, not `services`, is what a diff has to run over. `hidden` holds
-    /// the system noise while "Show all listeners" is off, so diffing the visible
-    /// list alone would turn one flip of that preference into thirty arrivals.
-    public var everyService: [RunningService] { services + hidden }
-
-    /// Services here whose id was absent from `previous`.
-    ///
-    /// An id diff, not a value diff. A manual Refresh drops every cache and can
-    /// re-resolve a version or a project name, so the results compare unequal
-    /// while nothing actually started.
-    public func appeared(since previous: ScanResult) -> [RunningService] {
-        let known = Set(previous.everyService.map(\.id))
-        return everyService.filter { !known.contains($0.id) }
-    }
-}
-
 /// One turn of the scan loop.
 ///
 /// `didRebuild` is false when the listening sockets had not moved since the last
@@ -328,30 +233,67 @@ public actor ServiceRepository {
     private func buildTree(listenerPIDs: Set<pid_t>) -> ProcessTree {
         var tree = ProcessTree(processes: inspector.processSkeleton())
 
-        var detailed = listenerPIDs
+        var wanted = listenerPIDs
         for pid in listenerPIDs {
-            for ancestor in tree.ancestors(of: pid) { detailed.insert(ancestor.pid) }
+            for ancestor in tree.ancestors(of: pid) { wanted.insert(ancestor.pid) }
         }
 
         func detail(_ pids: Set<pid_t>) {
             for pid in pids {
-                guard let light = tree.process(pid) else { continue }
-                // A cached parent goes stale when launchd adopts the process, and a
-                // stale one hides exactly the orphan `Lineage.isOrphaned` looks for.
-                if let cached = processCache[light.identity], cached.parentPID == light.parentPID {
-                    tree.replace(cached)
-                } else if let full = inspector.snapshot(pid: pid) {
-                    processCache[light.identity] = full
-                    tree.replace(full)
-                }
+                if let full = tree.process(pid).flatMap(detailed) { tree.replace(full) }
             }
         }
-        detail(detailed)
+        detail(wanted)
         // A daemonized server left Claude Code's tree, so its recorded pid needs a name to match.
-        detail(Set(listenerPIDs.compactMap { tree.process($0)?.agentSession?.agentPID }).subtracting(detailed))
+        detail(Set(listenerPIDs.compactMap { tree.process($0)?.agentSession?.agentPID }).subtracting(wanted))
 
         pruneProcessCache(against: tree)
         return tree
+    }
+
+    /// A cached parent goes stale when launchd adopts the process, and a stale
+    /// one hides exactly the orphan `Lineage.isOrphaned` looks for.
+    private func detailed(_ light: ProcessSnapshot) -> ProcessSnapshot? {
+        if let cached = processCache[light.identity], cached.parentPID == light.parentPID { return cached }
+        guard let full = inspector.snapshot(pid: light.pid) else { return nil }
+        processCache[light.identity] = full
+        return full
+    }
+
+    /// Processes an agent left running that hold no port. Read on its own
+    /// cadence rather than inside `refresh`, because one appears without any
+    /// socket moving, which is exactly when `refresh` returns early. One sysctl
+    /// for the skeleton, and libproc only for the few candidates, cached by
+    /// identity like every other detailed process.
+    public func leftovers() -> [LeftoverProcess] {
+        var tree = ProcessTree(processes: inspector.processSkeleton())
+        let listeners = Set(lastRun?.sockets.map(\.pid) ?? [])
+        let uid = getuid()
+        var runningNames: Set<String>?
+        var found: [LeftoverProcess] = []
+
+        for light in tree.allProcesses where Leftovers.isCandidate(light, tree: tree, uid: uid) {
+            let pids = [light.pid] + tree.descendants(of: light.pid).map(\.pid)
+            guard !pids.contains(where: listeners.contains),
+                  let process = detailed(light),
+                  let marker = Leftovers.marker(of: process)
+            else { continue }
+
+            // Liveness matches a recorded pid by name, which the skeleton lacks.
+            if let pid = marker.agentPID, let agent = tree.process(pid).flatMap(detailed) { tree.replace(agent) }
+            let alive = Lineage.liveness(of: marker, tree: tree) {
+                if let runningNames { return runningNames }
+                let names = inspector.runningProcessNames()
+                runningNames = names
+                return names
+            }
+            let project = process.workingDirectoryURL.flatMap { cachedProject(for: $0) }
+            let type = engine.detect(DetectionContext(process: process, project: project, ports: [])).type
+            found.append(LeftoverProcess(
+                root: process, agent: marker.kind, sessionEnded: alive == false, type: type, project: project, pids: pids
+            ))
+        }
+        return Leftovers.sorted(found)
     }
 
     private func assembleServices(

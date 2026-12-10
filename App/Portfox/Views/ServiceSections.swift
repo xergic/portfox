@@ -13,6 +13,8 @@ struct ServiceSections: View {
     /// Nil opens the service in a browser, which is what the popover wants.
     var onSelect: ((RunningService) -> Void)?
     var forcesHover = false
+    /// Off under a search or a category chip, which a leftover cannot match.
+    var showsLeftovers = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -31,6 +33,9 @@ struct ServiceSections: View {
             section("Infrastructure & daemons", sections.rest.standalone)
             section("Agent tools", sections.rest.agentTools)
             section("Other listeners", sections.rest.ungrouped)
+            if showsLeftovers {
+                LeftoverSection(forcesHover: forcesHover)
+            }
         }
         .padding(.horizontal, Theme.Metrics.listInset)
         .padding(.vertical, 6)

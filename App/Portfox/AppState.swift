@@ -186,6 +186,7 @@ final class AppState {
 
     let repository = ServiceRepository()
     let controller = ProcessController()
+    let leftovers = LeftoverStore()
     let projectIcons = ProjectIcons()
     let projectNames = ProjectNames()
     let pins = PinnedItems()
@@ -386,6 +387,7 @@ final class AppState {
             noteStarts(in: rawResult, appeared: kind == .userRequested ? [] : appeared)
             checkHealth(ofArrivals: appeared)
             await sampleTasks()
+            await refreshLeftovers()
             if lastError != nil { lastError = nil }
         } catch {
             lastError = "Could not read listening ports. \(error.localizedDescription)"

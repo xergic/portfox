@@ -85,11 +85,12 @@ struct ServiceListPane: View {
             selectedID: dashboard.selection(among: visible.services)?.id,
             showsHoverActions: false,
             onSelect: select,
-            forcesHover: forcesHover
+            forcesHover: forcesHover,
+            showsLeftovers: showsStoppedPins
         )
     }
 
-    /// Placeholders cannot match a search or a category chip.
+    /// Placeholders and leftovers cannot match a search or a category chip.
     private var showsStoppedPins: Bool {
         dashboard.search.isEmpty && dashboard.filter == .all
     }

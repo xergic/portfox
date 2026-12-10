@@ -9,6 +9,7 @@ struct CLI {
         case services
         case json
         case diagnose
+        case leftovers
         case stop(port: Int, force: Bool)
     }
 
@@ -28,6 +29,8 @@ struct CLI {
             mode = .json
         } else if arguments.contains("--diagnose") {
             mode = .diagnose
+        } else if arguments.contains("--leftovers") {
+            mode = .leftovers
         } else if let index = arguments.firstIndex(of: "--stop"),
                   index + 1 < arguments.count,
                   let port = Int(arguments[index + 1]) {
@@ -42,6 +45,8 @@ struct CLI {
                 try printRaw()
             case .diagnose:
                 try printDiagnosis()
+            case .leftovers:
+                try await printLeftovers()
             case .stop(let port, let force):
                 try await stopService(onPort: port, force: force)
             case .services, .json:
@@ -74,9 +79,24 @@ struct CLI {
           --diagnose    explain how each listener was resolved and classified
                         (front half of the pipeline only, so container rows are
                         not split out here, use --json for those)
+          --leftovers   processes a coding agent left running that hold no port
           --stop PORT   send SIGTERM to the service listening on PORT
           --force       escalate --stop to SIGKILL, including surviving children
         """)
+    }
+
+    /// A refresh first, so anything listening is known and left to the service list.
+    static func printLeftovers() async throws {
+        let repository = ServiceRepository()
+        _ = try await repository.refresh()
+        let leftovers = await repository.leftovers()
+        print("\(leftovers.count) leftovers\n")
+        for leftover in leftovers {
+            let state = leftover.sessionEnded ? " · ended" : ""
+            let folder = leftover.project?.name ?? leftover.root.workingDirectory ?? ""
+            print("pid \(leftover.root.pid)\t\(leftover.displayName) · \(leftover.agent.displayName)\(state) · \(folder)")
+            print("\t\(leftover.root.command)")
+        }
     }
 
     static func printRaw() throws {

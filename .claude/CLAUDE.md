@@ -315,6 +315,28 @@ departed `RunningService` per key in memory. A relaunch shares
 to 10s.** A banner a minute late is useless. Nothing watched, or nothing watched
 running, keeps 60s.
 
+## Agent leftovers
+
+`ServiceRepository.leftovers()` lists processes a coding agent left running that
+hold no port, behind "Show agent leftovers" (off by default).
+
+**It runs every tick, outside `refresh`.** A leftover appears without a socket
+moving, which is exactly when `refresh` returns early. The cost is one sysctl:
+only processes that launchd adopted after their group leader exited get a libproc
+read, five on a measured machine, cached by identity like every detailed process.
+
+**A leftover needs an agent marker in its own environment.** Being orphaned is not
+enough, or every crash reporter and helper would be listed. An agent's own binary,
+a shell, an app bundle and a system binary never qualify. Anything with a pid that
+listens is a service and is left out.
+
+**Its memory lives in `LeftoverStore.memoryByID`, not in `LeftoverProcess`,** for
+the same reason `ProcessMetrics` stays out of `ScanResult`.
+
+**Codex kills a command's background children when the command ends,** so a
+Codex leftover appears only when something daemonized itself. Claude Code's do not
+die, which is what the measured example was.
+
 ## Warnings and badges
 
 **A duplicate is the same `ServiceType` in the same service directory under a

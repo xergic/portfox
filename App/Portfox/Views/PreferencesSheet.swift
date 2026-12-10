@@ -294,6 +294,13 @@ struct PreferencesSheet: View {
             }
             PreferenceDivider()
             PreferenceRow(
+                title: "Show agent leftovers",
+                subtitle: "List processes a coding agent left running that hold no port, such as a test watcher"
+            ) {
+                PreferenceCheckbox(isOn: Binding(get: { state.leftovers.isEnabled }, set: state.setShowsLeftovers))
+            }
+            PreferenceDivider()
+            PreferenceRow(
                 title: "Hide infrastructure and daemons",
                 subtitle: "Leave out databases, daemons and anything without a project, and drop them from the counts"
             ) {

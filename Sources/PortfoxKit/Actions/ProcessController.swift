@@ -62,6 +62,15 @@ public struct ProcessController: Sendable {
     /// through the tree.
     public func stop(_ service: RunningService, tree: ProcessTree? = nil) async -> Outcome {
         guard let target = signalTarget(of: service) else { return Self.containerRefusal }
+        return await terminate(target, tree: tree)
+    }
+
+    /// The same SIGTERM, grace period and orphan sweep, aimed at a leftover's root.
+    public func stop(_ leftover: LeftoverProcess, tree: ProcessTree? = nil) async -> Outcome {
+        await terminate(leftover.root, tree: tree)
+    }
+
+    private func terminate(_ target: ProcessSnapshot, tree: ProcessTree?) async -> Outcome {
         let verdict = verify(target)
         guard verdict == .exited else { return verdict }
 
