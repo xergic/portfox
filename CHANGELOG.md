@@ -2,11 +2,11 @@
 
 Notable changes to Portfox. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.8.2] - 2026-12-10
 
 ### Added
 - Portfox now recognises servers started by Antigravity, OpenCode, Gemini CLI, Cursor and Grok Build, as well as Claude Code and Codex.
-- A row shows the agent that started it as the agent's logo. An ended session turns the logo amber and adds "Ended". Settings > Appearance > Agent badges switches back to names.
+- A row shows the agent that started it as the agent's logo, in its brand colours. An ended session adds an amber "Ended". Settings > Appearance > Agent badges switches back to names.
 - When any server is marked Orphaned, Ended or Duplicate, a bar above the footer offers to stop all of them at once.
 - "Show agent leftovers" in Settings > Filtering lists processes an agent left running that hold no port, such as a test watcher, with their memory and a Stop button.
 - `portfox-scan --leftovers` prints the same list.
