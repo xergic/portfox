@@ -339,6 +339,11 @@ on, and filling it would draw that column with the preference off.
 preference alone, so a row shows "Idle 45m" past half the limit even before
 macOS allows banners. Only posting checks `notifier.isAuthorized`.
 
+**"Left behind" is what the badges already say.** `LeftBehindBanner` offers one
+Stop for every row marked Orphaned, Ended or Duplicate, read off `result` so an
+ignored server is never stopped from it. It arms like Stop All and goes through
+`stopEach`, so `markStopping` excuses every stop it causes.
+
 **Nothing is ever stopped by a warning.** The idle banner carries a Stop button,
 and the stop goes through `stop(identifiedBy:)`, keyed by the warned root's pid and
 start time, never a `ServiceKey`, so an old banner cannot stop the server that

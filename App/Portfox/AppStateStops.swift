@@ -3,6 +3,20 @@ import PortfoxKit
 
 @MainActor
 extension AppState {
+    /// What `LeftBehindBanner` offers to stop: every row whose badge says
+    /// nothing will stop it, Orphaned or Ended, and every copy marked Duplicate.
+    /// Read off `result`, so an ignored server is never stopped from here.
+    var leftBehindServices: [RunningService] {
+        result.services.filter { service in
+            service.container == nil
+                && (service.origin?.isAbandoned == true || duplicateOriginalPorts[service.id] != nil)
+        }
+    }
+
+    func stopLeftBehind() async {
+        await stopEach(leftBehindServices)
+    }
+
     /// Stops every service under one project heading.
     func stopAll(in group: ProjectGroup) async {
         await stopEach(group.services)

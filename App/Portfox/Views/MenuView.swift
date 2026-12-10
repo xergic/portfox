@@ -44,6 +44,7 @@ struct MenuView: View {
                 }
             }
 
+            LeftBehindBanner()
             UpdateBanner()
             Divider().overlay(Theme.separator)
             footer
