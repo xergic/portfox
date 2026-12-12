@@ -120,6 +120,10 @@ final class AppState {
         }
     }
 
+    var showsVersions: Bool {
+        didSet { defaults.set(showsVersions, forKey: Key.showsVersions) }
+    }
+
     var showsUptime: Bool {
         didSet { defaults.set(showsUptime, forKey: Key.showsUptime) }
     }
@@ -177,6 +181,7 @@ final class AppState {
         static let showsMenuBarCount = "showsMenuBarCount"
         static let compactRows = "compactRows"
         static let hidesDaemons = "hidesDaemons"
+        static let showsVersions = "showsVersions"
         static let showsUptime = "showsUptime"
         static let checksHealth = "checksHealth"
         static let showsCPU = "showsCPU"
@@ -239,6 +244,7 @@ final class AppState {
             Key.automaticRefresh: true,
             Key.pollingSeconds: 2,
             Key.showsMenuBarCount: true,
+            Key.showsVersions: true,
             Key.showsUptime: true,
             Key.checksHealth: true,
             Telemetry.defaultsKey: true
@@ -252,6 +258,7 @@ final class AppState {
         showsMenuBarCount = defaults.bool(forKey: Key.showsMenuBarCount)
         compactRows = defaults.bool(forKey: Key.compactRows)
         hidesDaemons = defaults.bool(forKey: Key.hidesDaemons)
+        showsVersions = defaults.bool(forKey: Key.showsVersions)
         showsUptime = defaults.bool(forKey: Key.showsUptime)
         checksHealth = defaults.bool(forKey: Key.checksHealth)
         sharesUsageData = defaults.bool(forKey: Telemetry.defaultsKey)

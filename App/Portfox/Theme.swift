@@ -68,7 +68,7 @@ enum Theme {
 
     /// Opaque, the accent mixed into `background`, so a selected row needs no
     /// second layer under it.
-    static let selectedRow = dynamic(dark: srgb(0.097, 0.191, 0.193), light: srgb(0.860, 0.970, 0.964))
+    static let selectedRow = dynamic(dark: srgb(0.082, 0.231, 0.224), light: srgb(0.860, 0.970, 0.964))
 
     /// A row that appeared since the previous scan, washed for a few seconds.
     /// Same asymmetry as `listenerRow` and for the same measured reason: alpha
@@ -108,7 +108,7 @@ enum Theme {
         static let maximumListHeight: CGFloat = 460
         static let cardRadius: CGFloat = 10
         /// The hover and selection fill of a flat row.
-        static let rowRadius: CGFloat = 6
+        static let rowRadius: CGFloat = 8
         static let searchHeight: CGFloat = 30
         /// Bordered controls: action buttons and the segmented filter.
         static let controlRadius: CGFloat = 8
@@ -134,7 +134,7 @@ enum Theme {
         /// The label column of a detail card, wide enough for "Working directory".
         static let factLabelWidth: CGFloat = 118
         static let treeIndent: CGFloat = 18
-        static let serviceIcon: CGFloat = 16
+        static let serviceIcon: CGFloat = 18
         static let serviceIconCompact: CGFloat = 14
         /// Beside a service name on the bottom line of a project-first cell.
         static let serviceIconSmall: CGFloat = 13

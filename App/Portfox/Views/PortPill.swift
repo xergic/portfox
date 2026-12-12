@@ -5,15 +5,16 @@ struct PortPill: View {
     /// Counted in a corner badge rather than listed, so a row with two ports is
     /// no wider than a row with one.
     var extraPorts: [Int] = []
+    var isSelected = false
 
     var body: some View {
         HStack(spacing: 3) {
             Text(":")
-                .foregroundStyle(Theme.tertiaryText)
+                .foregroundStyle(isSelected ? Theme.accentText : Theme.tertiaryText)
             // A port is an identifier, not a quantity. Locale grouping renders
             // 3111 as "3 111".
             Text(String(port))
-                .foregroundStyle(Theme.primaryText)
+                .foregroundStyle(isSelected ? Theme.accentText : Theme.primaryText)
         }
         .font(.portPort)
         .lineLimit(1)
@@ -57,11 +58,7 @@ struct IconButton: View {
             Image(systemName: symbol)
                 .font(.system(size: symbolSize, weight: .medium))
                 .foregroundStyle(isHovering && tint == Theme.secondaryText ? Theme.primaryText : tint)
-                .rotationEffect(.degrees(spins ? 360 : 0))
-                .animation(
-                    spins ? .linear(duration: 0.9).repeatForever(autoreverses: false) : .default,
-                    value: spins
-                )
+                .symbolEffect(.rotate, options: .repeating, isActive: spins)
                 .frame(width: frameSize, height: frameSize)
                 .background {
                     if filled, isHovering {

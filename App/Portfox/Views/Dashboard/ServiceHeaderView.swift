@@ -10,77 +10,63 @@ struct ServiceHeaderView: View {
     var projectIconPath: String?
 
     var body: some View {
-        HStack(alignment: .center, spacing: 10) {
-            iconBadge
-            VStack(alignment: .leading, spacing: 4) {
-                titleLine
-                socketLine
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 12) {
+                ServiceIconView(type: service.type, projectIconPath: projectIconPath, size: 36)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title)
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(Theme.primaryText)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    HStack(spacing: 6) {
+                        if let subtitle {
+                            Text(subtitle)
+                            Text("·")
+                        }
+                        Text(service.primarySocket.displayHost + ":" + String(service.port))
+                            .font(.portSubtitle)
+                            .fixedSize()
+                    }
+                    .font(.portDetail)
+                    .foregroundStyle(Theme.secondaryText)
+                }
+                Spacer(minLength: 8)
+                HealthPill(service: service)
             }
-            Spacer(minLength: 12)
             actions
         }
         .opacity(state.isBusy(service) ? 0.5 : 1)
     }
 
-    private var iconBadge: some View {
-        ServiceIconView(type: service.type, projectIconPath: projectIconPath, size: 28)
-    }
-
-    private var titleLine: some View {
-        HStack(spacing: 8) {
-            Text(service.displayName)
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(Theme.primaryText)
-            if let version = service.version {
-                TrailingFact(text: version, font: .portVersion)
-            }
-            attributionPill
+    private var title: String {
+        if state.cellLayout == .projectFirst, service.projectIdentifiesService, let project = service.project {
+            return project.name
         }
+        return service.displayName
     }
 
-    /// A daemon has no project worth naming, so it is labelled with where it was
-    /// installed from. DBngin's Postgres would otherwise headline with its data
-    /// directory, a bare UUID.
-    @ViewBuilder
-    private var attributionPill: some View {
-        if service.projectIdentifiesService, let project = service.project {
-            pill(text: "Project: \(project.name)")
-        } else if let source = service.installationSource {
-            pill(text: source)
-        }
-    }
-
-    private func pill(text: String) -> some View {
-        TintedBadge(text: text, tint: Theme.secondaryText, fixesSize: false)
-    }
-
-    /// The address is the one part a user copies, so it alone stays monospace.
-    private var socketLine: Text {
-        // A port is an identifier, not a quantity. Locale grouping renders
-        // 3111 as "3 111".
-        let host = Text("\(service.primarySocket.displayHost):").foregroundStyle(Theme.secondaryText)
-        let port = Text(String(service.port)).foregroundStyle(Theme.primaryText)
-        let started = service.listenerProcess.startTime.map { " · Started \(Uptime.label(since: $0))" } ?? ""
-        return (Text("Listening on ") + (host + port).font(.portSubtitle) + Text(" (TCP)\(started)"))
-            .font(.portDetail)
-            .foregroundStyle(Theme.secondaryText)
+    private var subtitle: String? {
+        guard service.projectIdentifiesService else { return service.installationSource }
+        return state.cellLayout == .projectFirst ? service.displayName : service.project?.name
     }
 
     private var actions: some View {
         HStack(spacing: 8) {
-            ActionButton(symbol: "doc.on.doc", label: copyLabel, tint: Theme.primaryText) {
-                state.copyURL(service)
-            }
             if service.browserURL != nil {
-                ActionButton(symbol: "globe", label: "Open Browser", isPrimary: true) {
+                ActionButton(symbol: "globe", label: "Open", isPrimary: true) {
                     state.open(service)
                 }
+            }
+            ActionButton(symbol: "doc.on.doc", label: copyLabel, tint: Theme.primaryText) {
+                state.copyURL(service)
             }
             if state.canRestart, state.relaunchableServiceIDs.contains(service.id) {
                 ActionButton(symbol: "arrow.clockwise", label: "Restart", tint: Theme.primaryText) {
                     Task { await state.restart(service) }
                 }
             }
+            Spacer(minLength: 8)
             if service.hasHostProcess {
                 stopButton
             }

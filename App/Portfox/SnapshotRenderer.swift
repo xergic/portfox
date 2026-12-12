@@ -5,7 +5,7 @@ import SwiftUI
 /// reference screenshots without Screen Recording permission, and without
 /// hand-driving the menu bar.
 ///
-/// Usage: `Portfox --snapshot out.png [--hover] [--arrived] [--light] [--demo] [--update]`, `--snapshot-dashboard out.png`,
+/// Usage: `Portfox --snapshot out.png [--hover] [--arrived] [--light] [--demo] [--freed] [--update]`, `--snapshot-dashboard out.png`,
 /// `--snapshot-prefs out.png`, `--snapshot-ignored out.png` or
 /// `--snapshot-about out.png`.
 @MainActor
@@ -42,6 +42,7 @@ enum SnapshotRenderer {
             // Nothing may suspend between adopting the fixture and rendering it. The
             // scan `AppState.init` started is still in flight and would replace it.
             state.adoptFixture(SnapshotFixture.result())
+            if CommandLine.arguments.contains("--freed") { state.freedMemory.add(987_000_000) }
         } else {
             // The surface has to announce itself the way a real window does, or the
             // state it renders is the state Portfox keeps while nothing is on screen.
@@ -114,7 +115,9 @@ enum SnapshotRenderer {
         case .dashboard:
             DashboardContent(dashboard: DashboardState(), scrolls: false, forcesHover: forcesHover)
                 .environment(state)
-                .frame(width: Theme.Metrics.dashboardWidth, height: Theme.Metrics.dashboardHeight)
+                // The non-scrolling snapshot must fit the entire process tree.
+                .frame(width: Theme.Metrics.dashboardWidth)
+                .frame(minHeight: Theme.Metrics.dashboardHeight)
                 .background(Theme.background)
                 .themedSurface(state.appearance.colorScheme)
         case .preferences:

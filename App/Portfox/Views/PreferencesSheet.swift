@@ -44,7 +44,7 @@ struct PreferencesSheet: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
-            .frame(height: 480)
+            .frame(minHeight: 480, maxHeight: scrolls ? 480 : nil)
             Divider().overlay(Theme.separator)
             footer
         }
@@ -172,7 +172,9 @@ struct PreferencesSheet: View {
             ? "A banner when something starts listening. Ignored and system ports are left out."
             : "Automatic refresh is off. Nothing is scanned in the background."
     }
+}
 
+extension PreferencesSheet {
     private var appearanceSection: some View {
         PreferencesSection(title: "Theme and service list") {
             @Bindable var state = state
@@ -222,6 +224,13 @@ struct PreferencesSheet: View {
                 subtitle: "One line per service, so more fit before the list scrolls"
             ) {
                 PreferenceCheckbox(isOn: $state.compactRows)
+            }
+            PreferenceDivider()
+            PreferenceRow(
+                title: "Show versions",
+                subtitle: "Show project and service versions in the menu and dashboard"
+            ) {
+                PreferenceCheckbox(isOn: $state.showsVersions)
             }
             PreferenceDivider()
             PreferenceRow(

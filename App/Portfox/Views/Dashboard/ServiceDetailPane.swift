@@ -23,10 +23,21 @@ struct ServiceDetailPane: View {
         }
     }
 
+    private var uptime: String? {
+        guard state.showsUptime, let start = service.listenerProcess.startTime else { return nil }
+        return Uptime.duration(since: start)
+    }
+
+    private var showsMetrics: Bool {
+        service.hasHostProcess && (state.showsCPU || uptime != nil)
+    }
+
     private var panels: some View {
         VStack(alignment: .leading, spacing: 16) {
             ServiceHeaderView(service: service, projectIconPath: service.project?.iconPath)
-            CardDivider()
+            if showsMetrics {
+                ServiceMetrics(pid: service.listenerProcess.pid, uptime: uptime)
+            }
 
             HStack(alignment: .top, spacing: 16) {
                 metadata
@@ -44,8 +55,16 @@ struct ServiceDetailPane: View {
     }
 
     private var metadata: some View {
-        DetailCard(title: "Process metadata") {
+        DetailCard(title: "Process") {
             VStack(spacing: 8) {
+                if state.showsVersions {
+                    if service.projectIdentifiesService, let version = service.project?.version {
+                        LabeledRow(label: "Project version", value: version, layout: .inline)
+                    }
+                    if let version = service.version {
+                        LabeledRow(label: "Service version", value: version, layout: .inline)
+                    }
+                }
                 LabeledRow(label: "PID", value: String(service.listenerProcess.pid), layout: .inline)
                 LabeledRow(
                     label: "Executable",
@@ -111,12 +130,8 @@ struct ServiceDetailPane: View {
                         layout: .inline
                     )
                 }
-                // Both read the forwarder, which is shared, so on a container row
-                // they would report the whole daemon against one container.
-                if service.hasHostProcess {
-                    CardDivider()
+                if service.hasHostProcess && !showsMetrics {
                     ResidentMemoryRow(pid: service.listenerProcess.pid)
-                    CPUUsageRow(pid: service.listenerProcess.pid)
                 }
                 if state.canWatch(service) {
                     CardDivider()

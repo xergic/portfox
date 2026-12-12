@@ -6,20 +6,18 @@ struct DetailCard<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 0) {
             Text(title)
-                .groupLabelStyle()
-                .padding(.leading, 2)
-            contentBox
+                .font(.portName)
+                .foregroundStyle(Theme.primaryText)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+            CardDivider()
+            content()
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
-    }
-
-    private var contentBox: some View {
-        content()
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(CardBackground())
+        .background(CardBackground())
     }
 }
 

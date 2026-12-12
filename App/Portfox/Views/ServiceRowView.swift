@@ -66,12 +66,12 @@ struct ServiceRowView: View {
         return shape
             .fill(isSelected ? Theme.selectedRow : (isHighlighted ? Theme.cardHover : .clear))
             .overlay(shape.fill(Theme.arrivalRow).opacity(showsArrival ? 1 : 0))
-            .overlay(shape.strokeBorder(isSelected ? Theme.accent.opacity(0.25) : .clear, lineWidth: 0.5))
+            .overlay(shape.strokeBorder(isSelected ? Theme.accent.opacity(0.4) : .clear, lineWidth: 0.5))
             .animation(showsArrival ? .easeOut(duration: 0.2) : .easeIn(duration: 0.9), value: showsArrival)
     }
 
     private var twoLines: some View {
-        VStack(alignment: .leading, spacing: 1) {
+        VStack(alignment: .leading, spacing: 3) {
             leadLine
             detailLine { secondLine }
         }
@@ -113,7 +113,7 @@ struct ServiceRowView: View {
         ZStack(alignment: .trailing) {
             HStack(spacing: 10) {
                 HealthPill(service: service)
-                PortPill(port: service.port, extraPorts: service.secondaryPorts)
+                PortPill(port: service.port, extraPorts: service.secondaryPorts, isSelected: isSelected)
             }
             .opacity(showsActions ? 0 : 1)
 
@@ -145,7 +145,7 @@ struct ServiceRowView: View {
                 .foregroundStyle(effectiveLayout == .projectFirst ? Theme.secondaryText : Theme.primaryText)
                 .lineLimit(1)
                 .truncationMode(.tail)
-            if let version = service.version {
+            if state.showsVersions, let version = service.version {
                 TrailingFact(text: version, font: .portVersion)
             }
             if state.isWatched(service) {
@@ -214,7 +214,7 @@ struct ServiceRowView: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .layoutPriority(1)
-            if let version = service.project?.version {
+            if state.showsVersions, let version = service.project?.version {
                 TrailingFact(text: "@ \(version)", font: .portVersion, fixed: false)
             }
         }
@@ -235,7 +235,7 @@ struct ServiceRowView: View {
             // Gives way to an origin badge with words in it. Squeezed beside one,
             // the version shrank to a lone clipped "@", and the heading already
             // names the project. A bare agent mark leaves room for it.
-            if let version = service.project?.version,
+            if state.showsVersions, let version = service.project?.version,
                service.origin.map({ !OriginBadge.isWide($0, style: state.agentBadgeStyle) }) ?? true {
                 TrailingFact(text: "@ \(version)", font: .portVersion, fixed: false)
             }
@@ -299,7 +299,7 @@ struct TrailingFact: View {
     var body: some View {
         Text(text)
             .font(font)
-            .foregroundStyle(Theme.tertiaryText)
+            .foregroundStyle(Theme.secondaryText)
             .lineLimit(1)
             .truncationMode(.tail)
             .fixedSize(horizontal: fixed, vertical: false)

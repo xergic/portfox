@@ -47,13 +47,51 @@ struct ProcessMemoryLabel: View {
     }
 }
 
-/// The listener's memory, as a fact row inside the process metadata card.
 struct ResidentMemoryRow: View {
     @Environment(AppState.self) private var state
     let pid: pid_t
 
     var body: some View {
-        LabeledRow(label: "Resident memory", value: state.memory(of: pid).map(ByteFormat.short))
+        LabeledRow(label: "Resident memory", value: state.memory(of: pid).map(ByteFormat.short), layout: .inline)
+    }
+}
+
+/// Keep sampling reads local to the strip. A container's forwarder belongs
+/// to the whole daemon, so the detail pane only shows this for host processes.
+struct ServiceMetrics: View {
+    @Environment(AppState.self) private var state
+    let pid: pid_t
+    let uptime: String?
+
+    var body: some View {
+        HStack(spacing: 0) {
+            metric("Resident memory", state.memory(of: pid).map(ByteFormat.short))
+            if state.showsCPU {
+                CardDivider()
+                metric("CPU", state.cpu(ofServiceAt: pid).map(CPUFormat.short))
+            }
+            if let uptime {
+                CardDivider()
+                metric("Uptime", uptime)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.vertical, 12)
+        .background(CardBackground())
+    }
+
+    private func metric(_ label: String, _ value: String?) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label)
+                .font(.portCaption)
+                .foregroundStyle(Theme.secondaryText)
+            Text(value ?? "—")
+                .font(.system(size: 16, weight: .semibold))
+                .monospacedDigit()
+                .foregroundStyle(Theme.primaryText)
+        }
+        .padding(.horizontal, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -88,20 +126,6 @@ struct ProcessCPULabel: View {
             Text(CPUFormat.short(percent))
                 .font(.portSubtitle)
                 .foregroundStyle(Theme.tertiaryText)
-        }
-    }
-}
-
-/// The service's CPU, as a fact row inside the process metadata card. Absent
-/// rather than empty when the preference is off, since a permanent dash is a
-/// worse answer than no row.
-struct CPUUsageRow: View {
-    @Environment(AppState.self) private var state
-    let pid: pid_t
-
-    var body: some View {
-        if state.showsCPU {
-            LabeledRow(label: "CPU", value: state.cpu(ofServiceAt: pid).map(CPUFormat.short))
         }
     }
 }

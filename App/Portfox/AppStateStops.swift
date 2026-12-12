@@ -30,8 +30,8 @@ extension AppState {
     /// reason on `ServiceClass.isUserManaged`. A menu bar button two presses from
     /// the user's Postgres is a bad trade for a rare want, and Restart already
     /// draws the same line.
-    func stopAllVisible() async {
-        await stopEach(stoppableServices)
+    func stopAllVisible(confirmed ids: Set<String>) async {
+        await stopEach(stoppableServices.filter { ids.contains($0.id) })
     }
 
     var stoppableServices: [RunningService] {

@@ -23,7 +23,7 @@ struct MenuView: View {
         let ordered = sections.drawingOrder
         let selectedID = selection(in: ordered)?.id
         VStack(spacing: 0) {
-            header(ungrouped: state.result.ungrouped)
+            header
 
             if state.result.services.isEmpty, sections.stoppedPins.isEmpty, state.leftovers.items.isEmpty {
                 emptyState
@@ -114,10 +114,10 @@ struct MenuView: View {
         return .handled
     }
 
-    private func header(ungrouped: [RunningService]) -> some View {
+    private var header: some View {
         AppHeader(stacksSummary: true) {
             if !state.result.services.isEmpty {
-                summary(ungrouped: ungrouped)
+                ServiceSummary(result: state.result, isPopover: true)
             }
         } trailing: {
             agentWaitButton
@@ -149,33 +149,6 @@ struct MenuView: View {
             filled: true
         ) {
             state.toggleWait(for: .nextAgentServer, label: "an agent's server")
-        }
-    }
-
-    /// Groups, standalone, agent tools and ungrouped partition `services`, so the dev count
-    /// falls out by subtraction instead of another pass over the groups.
-    private func summary(ungrouped: [RunningService]) -> some View {
-        let result = state.result
-        let devServiceCount = result.services.count - result.standalone.count - result.agentTools.count - ungrouped.count
-        return HStack(spacing: 10) {
-            if devServiceCount > 0 {
-                SummaryCount(count: devServiceCount, label: devServiceCount == 1 ? "dev service" : "dev services", dot: Theme.accent)
-            }
-            if !result.standalone.isEmpty {
-                SummaryCount(count: result.standalone.count, label: "infrastructure", dot: Theme.pathDirectory)
-            }
-            if !result.agentTools.isEmpty {
-                let count = result.agentTools.count
-                SummaryCount(count: count, label: count == 1 ? "agent tool" : "agent tools", dot: Theme.roleBoundary)
-            }
-            if !ungrouped.isEmpty {
-                SummaryCount(count: ungrouped.count, label: "other", dot: Theme.tertiaryText)
-            }
-            let orphanedCount = result.services.count { $0.origin?.isAbandoned == true }
-            if orphanedCount > 0 {
-                SummaryCount(count: orphanedCount, label: "orphaned", dot: Theme.warning)
-            }
-            FreedMemoryLabel()
         }
     }
 
@@ -226,108 +199,80 @@ struct MenuView: View {
 
     private var footer: some View {
         HStack(spacing: 12) {
-            FooterButton(title: "Dashboard") {
+            FooterButton(title: "Dashboard", symbol: "sidebar.left", tint: Theme.accentText) {
                 WindowPresenter.showDashboard(openWindow)
             }
-
-            FooterButton(title: "Settings…") {
-                // Set before the window opens, so the sheet is already requested on
-                // its first layout pass rather than a runloop turn too late.
+            Spacer()
+            FooterButton(title: "Preferences…", symbol: "slider.horizontal.3") {
                 state.presentedSheet = .preferences
                 WindowPresenter.showDashboard(openWindow)
             }
-
-            // Two services is where the button earns its width. With one, Stop
-            // All is the row's own Stop with a longer name.
-            if state.stoppableServices.count > 1 {
-                StopAllButton()
+            // ImageRenderer cannot draw the native menu control.
+            if scrolls {
+                moreActions
+            } else {
+                moreLabel
             }
+        }
+        .padding(.horizontal, Theme.Metrics.contentInset)
+        .padding(.vertical, 8)
+        .background(Theme.toolbarBackground)
+    }
 
-            Spacer()
+    private var moreLabel: some View {
+        Image(systemName: "ellipsis")
+            .foregroundStyle(Theme.secondaryText)
+            .frame(width: 24, height: 24)
+            .contentShape(Rectangle())
+    }
 
-            VersionButton {
+    private var moreActions: some View {
+        let targets = state.stoppableServices
+        return Menu {
+            Button("About Portfox  " + AppInfo.versionLabel) {
                 state.presentedSheet = .about
                 WindowPresenter.showDashboard(openWindow)
             }
-
-            FooterButton(title: "Quit", shortcut: "⌘Q") { NSApplication.shared.terminate(nil) }
-                .keyboardShortcut("q")
-        }
-        .padding(.horizontal, Theme.Metrics.contentInset)
-        .padding(.vertical, 5)
-        .background(Theme.toolbarBackground)
-    }
-}
-
-/// Arms on the first press and fires on the second.
-///
-/// A modal alert would be the usual confirmation, but a `MenuBarExtra` popover
-/// closes the moment focus leaves it, so the question would arrive after the
-/// list it is asking about had gone. Arming happens in place and disarms as soon
-/// as the pointer leaves.
-private struct StopAllButton: View {
-    @Environment(AppState.self) private var state
-
-    @State private var isArmed = false
-
-    var body: some View {
-        FooterButton(
-            // The count is what will actually stop, not what is listed, so the
-            // question cannot promise more than the button delivers.
-            title: isArmed ? "Stop \(state.stoppableServices.count)?" : "Stop All",
-            tint: isArmed ? Theme.danger : nil
-        ) {
-            guard isArmed else {
-                isArmed = true
-                return
+            if targets.count > 1 {
+                Divider()
+                // Confirm inside the menu. A modal alert would dismiss the popover.
+                Menu("Stop All…") {
+                    Button("Stop \(targets.count) Services", role: .destructive) {
+                        Task { await state.stopAllVisible(confirmed: Set(targets.map(\.id))) }
+                    }
+                }
             }
-            isArmed = false
-            Task { await state.stopAllVisible() }
+            Divider()
+            Button("Quit Portfox") { NSApplication.shared.terminate(nil) }
+                .keyboardShortcut("q")
+        } label: {
+            moreLabel
         }
-        .onHover { hovering in
-            if !hovering { isArmed = false }
-        }
-    }
-}
-
-private struct VersionButton: View {
-    let action: () -> Void
-
-    @State private var isHovering = false
-
-    var body: some View {
-        Button(action: action) {
-            Text(AppInfo.versionLabel)
-                .font(.portVersion)
-                .foregroundStyle(isHovering ? Theme.secondaryText : Theme.tertiaryText)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(AppControlStyle())
-        .onHover { isHovering = $0 }
-        .help("About Portfox")
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .foregroundStyle(Theme.secondaryText)
+        .accessibilityLabel("More actions")
+        .help("More actions")
     }
 }
 
 private struct FooterButton: View {
     let title: String
-    var shortcut: String?
-    /// Overrides the hover colouring, for a button that has to look dangerous
-    /// whether or not the pointer is on it.
-    var tint: Color?
+    let symbol: String
+    var tint: Color = Theme.secondaryText
     let action: () -> Void
 
     @State private var isHovering = false
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 4) {
+            HStack(spacing: 6) {
+                Image(systemName: symbol)
                 Text(title)
-                    .foregroundStyle(tint ?? (isHovering ? Theme.primaryText : Theme.secondaryText))
-                if let shortcut {
-                    Text(shortcut).foregroundStyle(Theme.tertiaryText)
-                }
             }
-            .font(.portCaption)
+            .foregroundStyle(isHovering ? Theme.primaryText : tint)
+            .font(.system(size: 12, weight: .medium))
             .frame(minHeight: 24)
             .contentShape(Rectangle())
         }

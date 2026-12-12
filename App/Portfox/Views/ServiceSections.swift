@@ -100,9 +100,6 @@ private enum PinnedRow: Identifiable {
     }
 }
 
-/// Rows flat on the surface with a hairline between neighbours, never above the
-/// first. A row draws no card of its own, so this is the only thing that tells
-/// two rows apart at rest.
 struct RowList<Item: Identifiable, Row: View>: View {
     let items: [Item]
     @ViewBuilder let row: (Item) -> Row
@@ -113,16 +110,8 @@ struct RowList<Item: Identifiable, Row: View>: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            ForEach(items) { item in
-                if item.id != items.first?.id {
-                    Rectangle()
-                        .fill(Theme.separator)
-                        .frame(height: 1)
-                        .padding(.horizontal, Theme.Metrics.listRowPaddingH)
-                }
-                row(item)
-            }
+        VStack(spacing: 1) {
+            ForEach(items) { item in row(item) }
         }
     }
 }

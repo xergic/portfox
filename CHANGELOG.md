@@ -2,6 +2,18 @@
 
 Notable changes to Portfox. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.8.3] - 2026-12-12
+
+### Added
+- Preferences > Appearance > Show versions controls project and service versions in the menu and dashboard. Versions are visible by default.
+
+### Changed
+- The menu footer keeps Dashboard and Preferences in reach. About, Stop All and Quit are in the More menu.
+- The dashboard groups counts by service type and puts actions, resource usage and uptime above the process details.
+
+### Fixed
+- The refresh button stays in place when service counts change or the freed-memory label appears. Long summaries wrap below the toolbar.
+
 ## [1.8.2] - 2026-12-10
 
 ### Added

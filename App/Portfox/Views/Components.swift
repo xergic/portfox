@@ -12,7 +12,8 @@ struct AppHeader<Summary: View, Trailing: View>: View {
         if stacksSummary {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) { identity; Spacer(); trailing() }
-                summary()
+                // A fixed-size count must never widen the stack and shift the toolbar.
+                summary().frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
             }
         } else {
             HStack(spacing: 10) {
@@ -31,6 +32,60 @@ struct AppHeader<Summary: View, Trailing: View>: View {
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(Theme.primaryText)
                 .lineLimit(1)
+        }
+    }
+}
+
+struct ServiceSummary: View {
+    let result: ScanResult
+    let isPopover: Bool
+    private let ungroupedCount: Int
+
+    init(result: ScanResult, isPopover: Bool = false) {
+        self.result = result
+        self.isPopover = isPopover
+        ungroupedCount = result.ungrouped.count
+    }
+
+    var body: some View {
+        if isPopover {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { categories; details; FreedMemoryLabel() }
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(spacing: 10) { categories }
+                    HStack(spacing: 10) { details; FreedMemoryLabel() }
+                }
+            }
+        } else {
+            HStack(spacing: 10) { categories; details }
+        }
+    }
+
+    /// Groups, standalone, agent tools and ungrouped partition `services`, so the dev count
+    /// falls out by subtraction instead of another pass over the groups.
+    @ViewBuilder
+    private var categories: some View {
+        let devServiceCount = result.services.count - result.standalone.count - result.agentTools.count - ungroupedCount
+        if devServiceCount > 0 {
+            SummaryCount(count: devServiceCount, label: devServiceCount == 1 ? "dev service" : "dev services", dot: Theme.accent)
+        }
+        if !result.standalone.isEmpty {
+            SummaryCount(count: result.standalone.count, label: "infrastructure", dot: Theme.pathDirectory)
+        }
+        if !result.agentTools.isEmpty {
+            let count = result.agentTools.count
+            SummaryCount(count: count, label: count == 1 ? "agent tool" : "agent tools", dot: Theme.roleBoundary)
+        }
+    }
+
+    @ViewBuilder
+    private var details: some View {
+        if ungroupedCount > 0 {
+            SummaryCount(count: ungroupedCount, label: "other", dot: Theme.tertiaryText)
+        }
+        let orphanedCount = result.services.count { $0.origin?.isAbandoned == true }
+        if orphanedCount > 0 {
+            SummaryCount(count: orphanedCount, label: "orphaned", dot: Theme.warning)
         }
     }
 }

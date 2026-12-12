@@ -75,11 +75,14 @@ struct DashboardContent: View {
     private var topBar: some View {
         AppHeader {
             HStack(spacing: 14) {
-                SummaryCount(
-                    count: state.serviceCount,
-                    label: state.serviceCount == 1 ? "active service" : "active services",
-                    dot: Theme.accent
-                )
+                ViewThatFits(in: .horizontal) {
+                    ServiceSummary(result: source)
+                    SummaryCount(
+                        count: source.services.count,
+                        label: source.services.count == 1 ? "active service" : "active services",
+                        dot: Theme.accent
+                    )
+                }
                 WatchedMemoryLabel()
                 FreedMemoryLabel()
             }
