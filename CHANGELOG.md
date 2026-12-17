@@ -2,6 +2,11 @@
 
 Notable changes to Portfox. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.8.4] - 2026-12-17
+
+### Fixed
+- Long badges now stack when space is tight, keeping service icons, port numbers and the selected row inside the dashboard sidebar.
+
 ## [1.8.3] - 2026-12-12
 
 ### Added
