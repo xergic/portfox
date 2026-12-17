@@ -168,7 +168,11 @@ struct ServiceRowView: View {
                 HStack(spacing: 4) { lead(); metrics; badges }
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 4) { lead(); metrics }
-                    badges
+                    // Even on their own line, two warnings can outgrow the sidebar.
+                    ViewThatFits(in: .horizontal) {
+                        badges
+                        VStack(alignment: .leading, spacing: 3) { badgeItems }
+                    }
                 }
             }
         } else {
@@ -186,23 +190,28 @@ struct ServiceRowView: View {
 
     private var badges: some View {
         HStack(spacing: 4) {
-            if let origin = service.origin {
-                OriginBadge(origin: origin, sessionTitle: state.sessionTitle(for: service), style: state.agentBadgeStyle)
-            }
-            if let idleMinutes {
-                TintedBadge(text: IdleWatch.label(minutes: idleMinutes), tint: Theme.tertiaryText)
-            }
-            if service.container != nil {
-                TintedBadge(text: ContainerRuntime.displayName(of: service.listenerProcess), tint: Theme.pathDirectory)
-            }
-            if let domain = service.localfoxDomain {
-                TintedBadge(text: "Localfox", tint: Theme.accentText)
-                    .help("Started by Localfox and served at \(domain)")
-            }
-            if let port = duplicateOf {
-                TintedBadge(text: "Duplicate", tint: Theme.warning)
-                    .help("The same server already runs on port \(port)")
-            }
+            badgeItems
+        }
+    }
+
+    @ViewBuilder
+    private var badgeItems: some View {
+        if let origin = service.origin {
+            OriginBadge(origin: origin, sessionTitle: state.sessionTitle(for: service), style: state.agentBadgeStyle)
+        }
+        if let idleMinutes {
+            TintedBadge(text: IdleWatch.label(minutes: idleMinutes), tint: Theme.tertiaryText)
+        }
+        if service.container != nil {
+            TintedBadge(text: ContainerRuntime.displayName(of: service.listenerProcess), tint: Theme.pathDirectory)
+        }
+        if let domain = service.localfoxDomain {
+            TintedBadge(text: "Localfox", tint: Theme.accentText)
+                .help("Started by Localfox and served at \(domain)")
+        }
+        if let port = duplicateOf {
+            TintedBadge(text: "Duplicate", tint: Theme.warning)
+                .help("The same server already runs on port \(port)")
         }
     }
 
