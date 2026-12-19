@@ -290,8 +290,9 @@ Portfox uses [TelemetryDeck](https://telemetrydeck.com/privacy/) for anonymous u
 
 What is sent:
 
-- A session start, with the app and macOS version.
+- A session start, and one signal on the first run.
 - One signal each time you stop, force stop, restart, inspect or ignore a service, or open the dashboard. Service signals carry the service type and category, such as `nextjs` and `web`.
+- Details the TelemetryDeck SDK adds to every signal: a random install ID, stored on your Mac and sent hashed, the app and macOS version, Mac model, architecture, screen size, language, region, time zone, appearance and accessibility settings, and usage totals such as the session count and the date of the first session.
 
 What is never sent: service or project names, paths, ports, process ids, command lines, hostnames, URLs or container names.
 
