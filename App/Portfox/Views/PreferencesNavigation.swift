@@ -8,6 +8,7 @@ enum PreferencesCategory: String, CaseIterable {
     case filtering
     case warnings
     case applications
+    case agents
 
     var title: String {
         switch self {
@@ -17,6 +18,7 @@ enum PreferencesCategory: String, CaseIterable {
         case .filtering: "Filtering"
         case .warnings: "Warnings"
         case .applications: "Applications"
+        case .agents: "Agents"
         }
     }
 
@@ -28,6 +30,7 @@ enum PreferencesCategory: String, CaseIterable {
         case .filtering: "line.3.horizontal.decrease"
         case .warnings: "bell"
         case .applications: "app.badge"
+        case .agents: "terminal"
         }
     }
 
@@ -39,6 +42,7 @@ enum PreferencesCategory: String, CaseIterable {
         case .filtering: "Choose which services appear in your lists"
         case .warnings: "Get a heads-up when a server needs your attention"
         case .applications: "Choose where projects and commands open"
+        case .agents: "Install the CLI and skills, or connect an MCP client"
         }
     }
 }
@@ -104,7 +108,7 @@ struct PreferencesPageHeading: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(category.title)
+            Text(category == .agents ? "Agent integrations" : category.title)
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(Theme.primaryText)
                 .accessibilityAddTraits(.isHeader)

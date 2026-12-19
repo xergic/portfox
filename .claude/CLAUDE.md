@@ -11,6 +11,11 @@ TelemetryDeck, KeyboardShortcuts for the global hotkey, MenuBarExtraAccess,
 because on macOS 27 the `MenuBarExtra` status button has no target and nothing
 else can open the popover from code, and Sparkle for updates.
 
+**Agent integrations** live in `AgentPreferences` and the kit's `Integrations/`.
+Only the bundled CLI links the Swift MCP SDK. Keep management tools behind
+`portfox mcp --manage` and check both modes with `--check`. Exercise configuration
+changes in a temporary home with isolated agent config paths.
+
 ## Commands
 
 ```sh

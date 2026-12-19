@@ -23,7 +23,7 @@ jobs:
       # identity and a contents:write token.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Select Xcode 26
+      - name: Select Xcode
         run: .github/scripts/select-xcode.sh
 
       - name: Install XcodeGen and SwiftLint
@@ -139,6 +139,9 @@ jobs:
             exit 1
           fi
           codesign --verify --deep --strict --verbose=2 "$app"
+          test -s "$app/Contents/Resources/skills/portfox/SKILL.md"
+          "$app/Contents/Helpers/portfox" mcp --check
+          "$app/Contents/Helpers/portfox" mcp --manage --check
           codesign --display --verbose=4 "$app"
 
       - name: Notarize and staple the app

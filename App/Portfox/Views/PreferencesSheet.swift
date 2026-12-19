@@ -110,6 +110,7 @@ struct PreferencesSheet: View {
             case .filtering: filteringSection
             case .warnings: WarningPreferences()
             case .applications: applicationsSection
+            case .agents: AgentPreferences()
             }
         }
         .padding(20)

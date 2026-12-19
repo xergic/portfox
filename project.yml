@@ -7,6 +7,9 @@ options:
   groupSortPosition: top
 
 packages:
+  swift-sdk:
+    url: https://github.com/modelcontextprotocol/swift-sdk.git
+    exactVersion: 1.0.0
   PortfoxKit:
     path: .
   TelemetryDeck:
@@ -41,6 +44,8 @@ targets:
     sources:
       - Sources/portfox
     dependencies:
+      - package: swift-sdk
+        product: MCP
       - package: PortfoxKit
         product: PortfoxKit
     settings:

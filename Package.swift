@@ -9,6 +9,9 @@ let package = Package(
         .executable(name: "portfox-scan", targets: ["portfox-scan"]),
         .executable(name: "portfox", targets: ["portfox"])
     ],
+    dependencies: [
+        .package(url: "https://github.com/modelcontextprotocol/swift-sdk.git", exact: "1.0.0")
+    ],
     targets: [
         .target(
             name: "PortfoxKit",
@@ -21,7 +24,7 @@ let package = Package(
         ),
         .executableTarget(
             name: "portfox",
-            dependencies: ["PortfoxKit"],
+            dependencies: ["PortfoxKit", .product(name: "MCP", package: "swift-sdk")],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         .testTarget(

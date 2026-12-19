@@ -19,7 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Select Xcode 26
+      - name: Select Xcode
         run: .github/scripts/select-xcode.sh
 
       - name: Install XcodeGen and SwiftLint
@@ -30,6 +30,11 @@ jobs:
 
       - name: Test
         run: make test
+
+      - name: Verify the MCP handshake
+        run: |
+          swift run portfox mcp --check
+          swift run portfox mcp --manage --check
 
       - name: Build the app
         run: make app

@@ -38,7 +38,26 @@ Portfox needs macOS 15 or later on Apple Silicon.
 
 Remove it with `brew uninstall --cask portfox`. Add `--zap` to delete its preferences too.
 
-## CLI and agent skill
+## Agent integrations
+
+Open **Settings → Agents** to install or remove the CLI and individual skills.
+The skills link into `~/.agents/skills` for Codex, `~/.claude/skills` for Claude Code
+and `~/.cursor/skills` for Cursor. Add `~/.local/bin` to your PATH if needed.
+
+Use **Connect** for each MCP client. Start with **Connect read-only**. Choose
+**Allow management** only for clients you trust to control local services.
+The app uses the Codex and Claude Code CLIs for user-level changes and updates
+`~/.cursor/mcp.json` for Cursor. Install the relevant CLI in `~/.local/bin` or
+via Homebrew. MCP uses the bundled executable directly, so it works without
+the shell link or skill.
+
+**Test MCP** starts the bundled server and verifies initialization and tool
+discovery. To change access, remove the connection and reconnect in the desired
+mode. Restart the client to apply changes, including revoking access from
+already running sessions. Removal also works for matching manual setups.
+A different command, custom options or unrelated links are left alone.
+
+### Manual CLI and skill setup
 
 The app includes the `portfox` CLI. It can scan without the app running. To put
 the CLI on your PATH and make the skill available to agents:
@@ -68,11 +87,26 @@ project-backed host development listener. Run `portfox --help` for command
 syntax. With `--json`, results go to stdout and errors go to stderr with nonzero
 exit status.
 
+## MCP server
+
+For manual setup, use the stdio command `/Applications/Portfox.app/Contents/Helpers/portfox`
+with arguments `["mcp"]`. Adjust the path if you moved the app. Portfox does
+not need to be open. The server only communicates over standard input and output.
+
+- `list_services`, `find_service`, `inspect_port`, `list_duplicates` and
+  `list_leftovers` are available by default. Give `find_service` an absolute
+  checkout `path`. Pass a numeric `port` to `inspect_port`.
+- `["mcp", "--manage"]` also enables `stop_service`. It requires the numeric
+  `port`, the listener `identity` returned by inspection and `confirm: true`.
+  Only the verified listener receives SIGTERM. No process tree is swept.
+- Run `portfox mcp --check` or `portfox mcp --manage --check` to test discovery
+  without scanning or stopping services.
+
 ## Requirements for building
 
 - macOS 15 or later
 - Apple Silicon
-- Xcode 26 or later
+- Xcode 26.3 or later
 - [XcodeGen](https://github.com/yonaskolb/XcodeGen) and [SwiftLint](https://github.com/realm/SwiftLint), both via `brew install xcodegen swiftlint`
 
 ## Build and run
