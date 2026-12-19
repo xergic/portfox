@@ -12,6 +12,7 @@
 <p align="center">
   <a href="https://github.com/xergic/portfox/releases/latest">Download</a> ·
   <a href="https://portfox.kandera.cz">Website</a> ·
+  <a href="docs/agent-integrations.md">Agent setup</a> ·
   <a href="https://github.com/xergic/localfox">Localfox</a>
 </p>
 
@@ -40,67 +41,19 @@ Remove it with `brew uninstall --cask portfox`. Add `--zap` to delete its prefer
 
 ## Agent integrations
 
-Open **Settings → Agents** to install or remove the CLI and individual skills.
-The skills link into `~/.agents/skills` for Codex, `~/.claude/skills` for Claude Code
-and `~/.cursor/skills` for Cursor. Add `~/.local/bin` to your PATH if needed.
+Before starting a second dev server, ask your agent to find the one already
+running in this checkout. Portfox can also identify who owns a port and show
+which servers are duplicates.
 
-Use **Connect** for each MCP client. Start with **Connect read-only**. Choose
-**Allow management** only for clients you trust to control local services.
-The app uses the Codex and Claude Code CLIs for user-level changes and updates
-`~/.cursor/mcp.json` for Cursor. Install the relevant CLI in `~/.local/bin` or
-via Homebrew. MCP uses the bundled executable directly, so it works without
-the shell link or skill.
+Open **Agent integrations** at the bottom of the dashboard sidebar, or go to
+**Preferences → Agents**. Install the CLI and your agent’s skill for shell use,
+or choose **Connect… → Connect read-only** to try MCP. Restart your client.
 
-**Test MCP** starts the bundled server and verifies initialization and tool
-discovery. To change access, remove the connection and reconnect in the desired
-mode. Restart the client to apply changes, including revoking access from
-already running sessions. Removal also works for matching manual setups.
-A different command, custom options or unrelated links are left alone.
+With the CLI installed, try `portfox find --json`. Use **Test MCP** to
+verify that the bundled server starts and lists its tools.
 
-### Manual CLI and skill setup
-
-The app includes the `portfox` CLI. It can scan without the app running. To put
-the CLI on your PATH and make the skill available to agents:
-
-```sh
-mkdir -p "$HOME/.local/bin" "$HOME/.agents/skills"
-ln -s /Applications/Portfox.app/Contents/Helpers/portfox "$HOME/.local/bin/portfox"
-ln -s /Applications/Portfox.app/Contents/Resources/skills/portfox "$HOME/.agents/skills/portfox"
-```
-
-Use `~/.claude/skills` in place of `~/.agents/skills` for Claude Code. Add
-`~/.local/bin` to PATH if needed and adjust the app path if you installed it
-outside `/Applications`.
-
-```sh
-portfox list
-portfox find --cwd ~/Work/my-project --json
-portfox inspect 3000 --json
-portfox duplicates
-portfox leftovers
-portfox stop 3000 --confirm --expect-identity ID
-```
-
-Replace `ID` with the listener identity from `inspect` to pin the stop to that
-process. Stop requires `--confirm` and sends SIGTERM only to a uniquely resolved,
-project-backed host development listener. Run `portfox --help` for command
-syntax. With `--json`, results go to stdout and errors go to stderr with nonzero
-exit status.
-
-## MCP server
-
-For manual setup, use the stdio command `/Applications/Portfox.app/Contents/Helpers/portfox`
-with arguments `["mcp"]`. Adjust the path if you moved the app. Portfox does
-not need to be open. The server only communicates over standard input and output.
-
-- `list_services`, `find_service`, `inspect_port`, `list_duplicates` and
-  `list_leftovers` are available by default. Give `find_service` an absolute
-  checkout `path`. Pass a numeric `port` to `inspect_port`.
-- `["mcp", "--manage"]` also enables `stop_service`. It requires the numeric
-  `port`, the listener `identity` returned by inspection and `confirm: true`.
-  Only the verified listener receives SIGTERM. No process tree is swept.
-- Run `portfox mcp --check` or `portfox mcp --manage --check` to test discovery
-  without scanning or stopping services.
+See the [setup guide for Codex, Claude Code and Cursor](docs/agent-integrations.md)
+for examples, management access, manual configuration and troubleshooting.
 
 ## Requirements for building
 
