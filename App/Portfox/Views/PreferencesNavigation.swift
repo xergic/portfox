@@ -108,10 +108,27 @@ struct PreferencesPageHeading: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(category == .agents ? "Agent integrations" : category.title)
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(Theme.primaryText)
-                .accessibilityAddTraits(.isHeader)
+            HStack {
+                Text(category == .agents ? "Agent integrations" : category.title)
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(Theme.primaryText)
+                    .accessibilityAddTraits(.isHeader)
+                if category == .agents {
+                    Spacer()
+                    Button {
+                        NSWorkspace.shared.open(AppInfo.repositoryURL.appendingPathComponent("blob/main/docs/agent-integrations.md"))
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text("Setup guide")
+                            Image(systemName: "arrow.up.right")
+                        }
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(Theme.accentText)
+                    }
+                    .buttonStyle(AppControlStyle())
+                    .help("Open the agent setup guide on GitHub")
+                }
+            }
             Text(category.subtitle)
                 .font(.portCaption)
                 .foregroundStyle(Theme.secondaryText)

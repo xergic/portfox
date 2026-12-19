@@ -46,6 +46,7 @@ final class AppState {
 
     enum DashboardSheet: String, Identifiable {
         case preferences
+        case agents
         case about
         var id: String { rawValue }
     }

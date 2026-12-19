@@ -103,13 +103,24 @@ struct ServiceListPane: View {
     /// often holds several listening sockets. `keeping` carries `allSockets`
     /// through untouched, so a narrowed result still counts every listener.
     private var footer: some View {
-        Text("\(result.allSockets.count) active listeners")
-            .font(.portCaption)
-            .foregroundStyle(Theme.secondaryText)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, Theme.Metrics.contentInset)
-            .padding(.vertical, 10)
-            .background(Theme.toolbarBackground)
+        HStack {
+            Text("\(result.allSockets.count) active listeners")
+                .font(.portCaption)
+                .foregroundStyle(Theme.secondaryText)
+            Spacer()
+            Button {
+                state.presentedSheet = .agents
+            } label: {
+                Label("Agent integrations", systemImage: "terminal")
+                    .font(.portCaption.weight(.medium))
+                    .foregroundStyle(Theme.accentText)
+            }
+            .buttonStyle(AppControlStyle())
+            .help("Set up the CLI, agent skills and MCP connections")
+        }
+        .padding(.horizontal, Theme.Metrics.contentInset)
+        .padding(.vertical, 10)
+        .background(Theme.toolbarBackground)
     }
 }
 

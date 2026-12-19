@@ -25,6 +25,7 @@ struct DashboardView: View {
                 Group {
                     switch sheet {
                     case .preferences: PreferencesSheet()
+                    case .agents: PreferencesSheet(category: .agents)
                     case .about: AboutSheet()
                     }
                 }
