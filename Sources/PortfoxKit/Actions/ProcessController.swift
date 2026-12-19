@@ -65,6 +65,15 @@ public struct ProcessController: Sendable {
         return await terminate(target, tree: tree)
     }
 
+    /// Targets only the inspected socket owner, without sweeping descendants.
+    public func stopListener(_ service: RunningService) async -> Outcome {
+        guard service.hasHostProcess else { return Self.containerRefusal }
+        guard service.listenerProcess.startTime != nil else {
+            return .refused(reason: "a listener with unknown process start time")
+        }
+        return await terminate(service.listenerProcess, tree: nil, requireUnchangedCommand: true)
+    }
+
     /// The same SIGTERM, grace period and orphan sweep, aimed at a leftover's
     /// root. Leftovers are read on their own cadence, so the scan's tree may be
     /// older than the leftover, and a recycled pid in it would point the sweep
@@ -77,8 +86,10 @@ public struct ProcessController: Sendable {
         return await terminate(leftover.root, tree: tree)
     }
 
-    private func terminate(_ target: ProcessSnapshot, tree: ProcessTree?) async -> Outcome {
-        let verdict = verify(target)
+    private func terminate(
+        _ target: ProcessSnapshot, tree: ProcessTree?, requireUnchangedCommand: Bool = false
+    ) async -> Outcome {
+        let verdict = verify(target, requireUnchangedCommand: requireUnchangedCommand)
         guard verdict == .exited else { return verdict }
 
         let descendants = tree?.descendants(of: target.pid) ?? []
@@ -129,9 +140,17 @@ public struct ProcessController: Sendable {
     /// Confirms the pid still hosts the process the snapshot describes, then
     /// applies the safety rules to the freshly read process rather than the
     /// stale one. Returns `.exited` when it is safe to signal.
-    func verify(_ snapshot: ProcessSnapshot) -> Outcome {
+    func verify(_ snapshot: ProcessSnapshot, requireUnchangedCommand: Bool = false) -> Outcome {
         guard let current = inspector.snapshot(pid: snapshot.pid) else { return .notFound }
         guard current.identity == snapshot.identity else { return .notFound }
+        if requireUnchangedCommand {
+            guard snapshot.executablePath != nil,
+                  current.executablePath == snapshot.executablePath,
+                  current.arguments == snapshot.arguments,
+                  current.workingDirectory == snapshot.workingDirectory else {
+                return .refused(reason: "a listener whose command or working directory could not be verified")
+            }
+        }
         return safetyCheck(current)
     }
 

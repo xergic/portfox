@@ -37,7 +37,9 @@ except the README images in `docs/images/` (see Snapshots).
 | Path | Holds |
 |---|---|
 | `Sources/PortfoxKit/` | The whole pipeline. No SwiftUI, no AppKit, no UI state. |
-| `Sources/portfox-scan/` | CLI over the same pipeline. |
+| `Sources/portfox/` | Bundled user CLI over the same pipeline. |
+| `Sources/portfox-scan/` | Developer diagnostics over the same pipeline. |
+| `skills/portfox/` | Bundled agent skill for the user CLI. |
 | `App/Portfox/` | SwiftUI shell: `AppState`, `DashboardState`, views, theme. |
 | `App/Portfox/Telemetry.swift` | The only TelemetryDeck call site: a typed `Signal` enum and the opt-out. |
 | `App/Portfox/ProcessMetrics.swift` | Memory and CPU by pid, deliberately outside `ScanResult`. |

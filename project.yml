@@ -34,6 +34,23 @@ settings:
     ONLY_ACTIVE_ARCH: NO
 
 targets:
+  PortfoxCLI:
+    productName: portfox
+    type: tool
+    platform: macOS
+    sources:
+      - Sources/portfox
+    dependencies:
+      - package: PortfoxKit
+        product: PortfoxKit
+    settings:
+      base:
+        PRODUCT_NAME: portfox
+        SKIP_INSTALL: YES
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+        DEVELOPMENT_TEAM: ""
+        ENABLE_HARDENED_RUNTIME: YES
   Portfox:
     type: application
     platform: macOS
@@ -50,7 +67,16 @@ targets:
       - path: App/Portfox/Resources/Portfox.icon
         type: file
         buildPhase: resources
+      - path: skills
+        type: folder
     dependencies:
+      - target: PortfoxCLI
+        link: false
+        embed: true
+        codeSign: true
+        copy:
+          destination: wrapper
+          subpath: Contents/Helpers
       - package: PortfoxKit
         product: PortfoxKit
       - package: TelemetryDeck

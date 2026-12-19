@@ -93,24 +93,29 @@ struct ProcessInspectorTests {
         #expect(ProcessInspector.localfoxDomain(in: procArgs(["node"])) == nil)
     }
 
-    /// A copy, because the kernel withholds a platform binary's environment, and
-    /// `/bin/sleep` is one. A dev server's `node` or `bun` is not.
+    /// Even a copy of /bin/sleep can hide its environment on macOS. Build a
+    /// regular user executable and wait for its ready byte instead of a timer.
     @Test("a live child's Localfox domain reaches its snapshot")
     func liveChildCarriesLocalfoxDomain() throws {
         let tree = TempTree()
         defer { tree.cleanUp() }
-        let sleep = tree.root.appendingPathComponent("sleep")
-        try FileManager.default.copyItem(at: URL(fileURLWithPath: "/bin/sleep"), to: sleep)
+        tree.write("#include <unistd.h>\nint main(void) { write(1, \"!\", 1); sleep(5); }", at: "child.c")
+        let binary = tree.root.appendingPathComponent("child")
+        let compiler = Process()
+        compiler.executableURL = URL(fileURLWithPath: "/usr/bin/cc")
+        compiler.arguments = [tree.root.appendingPathComponent("child.c").path, "-o", binary.path]
+        try compiler.run()
+        compiler.waitUntilExit()
+        try #require(compiler.terminationStatus == 0)
 
         let child = Process()
-        child.executableURL = sleep
-        child.arguments = ["5"]
+        let ready = Pipe()
+        child.standardOutput = ready
+        child.executableURL = binary
         child.environment = ["LOCALFOX_HOST": "shop.localhost"]
         try child.run()
         defer { child.terminate() }
-        // `run` returns before the child has exec'd, and until then its
-        // arguments and environment are still the parent's.
-        Thread.sleep(forTimeInterval: 0.2)
+        try #require(ready.fileHandleForReading.read(upToCount: 1) == Data("!".utf8))
 
         #expect(inspector.snapshot(pid: child.processIdentifier)?.localfoxDomain == "shop.localhost")
     }

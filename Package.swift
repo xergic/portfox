@@ -6,7 +6,8 @@ let package = Package(
     platforms: [.macOS(.v15)],
     products: [
         .library(name: "PortfoxKit", targets: ["PortfoxKit"]),
-        .executable(name: "portfox-scan", targets: ["portfox-scan"])
+        .executable(name: "portfox-scan", targets: ["portfox-scan"]),
+        .executable(name: "portfox", targets: ["portfox"])
     ],
     targets: [
         .target(
@@ -18,9 +19,14 @@ let package = Package(
             dependencies: ["PortfoxKit"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
+        .executableTarget(
+            name: "portfox",
+            dependencies: ["PortfoxKit"],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
         .testTarget(
             name: "PortfoxKitTests",
-            dependencies: ["PortfoxKit"],
+            dependencies: ["PortfoxKit", "portfox"],
             resources: [.copy("Fixtures")],
             swiftSettings: [.swiftLanguageMode(.v6)]
         )

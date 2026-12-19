@@ -20,10 +20,16 @@ public struct ScanUpdate: Sendable {
 public struct ScanOptions: Sendable, Equatable {
     public var showAllListeners: Bool
     public var groupSiblingRepositories: Bool
+    public var resolveVersions: Bool
 
-    public init(showAllListeners: Bool = false, groupSiblingRepositories: Bool = true) {
+    public init(
+        showAllListeners: Bool = false,
+        groupSiblingRepositories: Bool = true,
+        resolveVersions: Bool = true
+    ) {
         self.showAllListeners = showAllListeners
         self.groupSiblingRepositories = groupSiblingRepositories
+        self.resolveVersions = resolveVersions
     }
 
     public static let `default` = ScanOptions()
@@ -161,7 +167,7 @@ public actor ServiceRepository {
         let assembled = assembleServices(sockets: sockets, listenerPIDs: listenerPIDs, tree: tree, containers: containers)
         let liveListeners = Set(listenerPIDs.compactMap { tree.process($0)?.identity })
         launchers = launchers.filter { liveListeners.contains($0.key) }
-        let services = await withVersions(assembled)
+        let services = options.resolveVersions ? await withVersions(assembled) : assembled
         let visible = services.filter { options.showAllListeners || $0.classification != .systemNoise }
         let hidden = services.filter { !options.showAllListeners && $0.classification == .systemNoise }
 

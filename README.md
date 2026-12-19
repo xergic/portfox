@@ -38,6 +38,36 @@ Portfox needs macOS 15 or later on Apple Silicon.
 
 Remove it with `brew uninstall --cask portfox`. Add `--zap` to delete its preferences too.
 
+## CLI and agent skill
+
+The app includes the `portfox` CLI. It can scan without the app running. To put
+the CLI on your PATH and make the skill available to agents:
+
+```sh
+mkdir -p "$HOME/.local/bin" "$HOME/.agents/skills"
+ln -s /Applications/Portfox.app/Contents/Helpers/portfox "$HOME/.local/bin/portfox"
+ln -s /Applications/Portfox.app/Contents/Resources/skills/portfox "$HOME/.agents/skills/portfox"
+```
+
+Use `~/.claude/skills` in place of `~/.agents/skills` for Claude Code. Add
+`~/.local/bin` to PATH if needed and adjust the app path if you installed it
+outside `/Applications`.
+
+```sh
+portfox list
+portfox find --cwd ~/Work/my-project --json
+portfox inspect 3000 --json
+portfox duplicates
+portfox leftovers
+portfox stop 3000 --confirm --expect-identity ID
+```
+
+Replace `ID` with the listener identity from `inspect` to pin the stop to that
+process. Stop requires `--confirm` and sends SIGTERM only to a uniquely resolved,
+project-backed host development listener. Run `portfox --help` for command
+syntax. With `--json`, results go to stdout and errors go to stderr with nonzero
+exit status.
+
 ## Requirements for building
 
 - macOS 15 or later
