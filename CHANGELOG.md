@@ -2,6 +2,13 @@
 
 Notable changes to Portfox. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.9.0] - 2026-12-19
+
+### Added
+- Use the new `portfox` CLI to find a dev server for the current Git worktree, inspect a port, and spot duplicate servers or leftover agent processes. It works with the menu bar app closed.
+- Open **Agent integrations** in the dashboard to install the CLI and skills for Codex, Claude Code and Cursor, or connect and test the built-in MCP server.
+- MCP connections start read-only. With management enabled, an agent can stop a specific dev server after verifying its identity and confirming the stop. [Setup guide](https://github.com/xergic/portfox/blob/main/docs/agent-integrations.md)
+
 ## [1.8.4] - 2026-12-17
 
 ### Fixed
