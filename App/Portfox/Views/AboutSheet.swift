@@ -90,7 +90,7 @@ struct AboutSheet: View {
 
 private struct PillButton: View {
     let symbol: String
-    let label: String
+    let label: LocalizedStringKey
     let action: () -> Void
 
     @Environment(\.isEnabled) private var isEnabled

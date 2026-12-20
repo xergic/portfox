@@ -76,9 +76,15 @@ public enum ServiceOrigin: Sendable, Hashable {
     /// Sentence case, the text of the row badge.
     public var label: String {
         switch self {
-        case .orphaned: "Orphaned"
-        case .agent(let agent): agent.displayName
-        case .agentEnded(let agent): "\(agent.displayName) · ended"
+        case .orphaned:
+            String(localized: "Orphaned", comment: "Origin badge when a service's parent launcher exited")
+        case .agent(let agent):
+            agent.displayName
+        case .agentEnded(let agent):
+            String(
+                localized: "\(agent.displayName) · ended",
+                comment: "Origin badge when a coding agent's session ended; placeholder is the agent name such as Claude Code"
+            )
         }
     }
 

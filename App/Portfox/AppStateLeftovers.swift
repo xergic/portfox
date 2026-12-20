@@ -35,7 +35,10 @@ extension AppState {
         let outcome = await controller.stop(leftover, listeners: listeners)
         await refreshLeftovers()
         if case .stillRunning = outcome {
-            report("\(leftover.displayName) ignored the stop signal and is still running.")
+            report(String(
+                localized: "\(leftover.displayName) ignored the stop signal and is still running.",
+                comment: "Error banner when a leftover agent process ignores SIGTERM; placeholder is the process name"
+            ))
         } else if let problem = Self.message(for: outcome, name: leftover.displayName) {
             report(problem)
         }

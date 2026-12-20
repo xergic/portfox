@@ -76,15 +76,20 @@ struct ProcessLine: Identifiable {
     /// What this row is. `.service` only earns the listener label when it really
     /// holds the socket, so the workers it forks are not all announced as listeners.
     var roleLabel: String {
-        if isListener { return "Listening socket" }
+        if isListener {
+            return String(localized: "Listening socket", comment: "Process tree role badge for the process holding the listening socket")
+        }
         switch role {
-        case .boundary: return "Parent shell"
-        case .wrapper: return "Runner"
-        case .service: return "Worker"
+        case .boundary:
+            return String(localized: "Parent shell", comment: "Process tree role badge for a parent shell or terminal")
+        case .wrapper:
+            return String(localized: "Runner", comment: "Process tree role badge for a task runner wrapper process such as npm or pnpm")
+        case .service:
+            return String(localized: "Worker", comment: "Process tree role badge for a child worker process")
         }
     }
 
-    var hasCommand: Bool { !commandText.isEmpty && commandText.first != "(" }
+    var hasCommand: Bool { !process.command.isEmpty || !process.executableName.isEmpty }
 
     /// Nil for a worker fork that reports no executable, where the pid badge
     /// beside it is already the only identity there is.
@@ -97,7 +102,10 @@ struct ProcessLine: Identifiable {
     var commandText: String {
         if !process.command.isEmpty { return process.command }
         if !process.executableName.isEmpty { return process.executableName }
-        return "(no command reported)"
+        return String(
+            localized: "(no command reported)",
+            comment: "Placeholder in process tree when neither command line nor executable name is available"
+        )
     }
 
     var roleColor: Color {
@@ -159,7 +167,13 @@ private struct ProcessLineView: View {
 
             TintedBadge(text: line.roleLabel, tint: line.roleColor)
             if line.isStopTarget {
-                TintedBadge(text: "Stops here", tint: Theme.danger)
+                TintedBadge(
+                    text: String(
+                        localized: "Stops here",
+                        comment: "Badge in the process tree marking the process that receives the stop signal"
+                    ),
+                    tint: Theme.danger
+                )
             }
 
             Spacer(minLength: 8)

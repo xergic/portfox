@@ -27,7 +27,7 @@ struct PortPill: View {
                             .stroke(Theme.border, lineWidth: 0.5)
                     )
                     .offset(x: 4, y: -8)
-                    .help("Also on " + extraPorts.map(String.init).joined(separator: ", "))
+                    .help("Also on \(extraPorts.map(String.init).joined(separator: ", "))")
             }
         }
     }
@@ -37,7 +37,7 @@ struct PortPill: View {
 struct IconButton: View {
     let symbol: String
     var tint: Color = Theme.secondaryText
-    var help: String = ""
+    let help: LocalizedStringKey
     var symbolSize: CGFloat = 11
     var frameSize: CGFloat = 20
     /// A hover fill behind the glyph, for a button that stands alone in a header.
@@ -65,6 +65,6 @@ struct IconButton: View {
         .buttonStyle(AppControlStyle())
         .onHover { isHovering = $0 }
         .help(help)
-        .accessibilityLabel(help.isEmpty ? symbol : help)
+        .accessibilityLabel(help)
     }
 }

@@ -11,7 +11,10 @@ extension AgentSetup {
             let url = URL(fileURLWithPath: folder).appendingPathComponent(tool)
             if FileManager.default.isExecutableFile(atPath: url.path) { return url }
         }
-        throw Failure("Install the \(tool) CLI in ~/.local/bin or via Homebrew.")
+        throw Failure(String(
+            localized: "Install the \(tool) CLI in ~/.local/bin or via Homebrew.",
+            comment: "Error when an agent client CLI cannot be found; placeholder is the CLI command name such as codex or claude"
+        ))
     }
 
     func run(_ program: URL, _ args: [String], allowMissing: Bool = false) throws -> Data {
@@ -30,7 +33,12 @@ extension AgentSetup {
         try process.run()
         let data = try capture(process, pipe: pipe)
         if process.terminationStatus == 0 {
-            guard !allowMissing || !data.isEmpty else { throw Failure("Empty response from Codex. Refresh and retry.") }
+            guard !allowMissing || !data.isEmpty else {
+                throw Failure(String(
+                    localized: "Empty response from Codex. Refresh and retry.",
+                    comment: "Error when the Codex CLI exits successfully with empty output"
+                ))
+            }
             return data
         }
         let diagnostic = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -38,7 +46,10 @@ extension AgentSetup {
             return Data()
         }
         // Client diagnostics may include other servers' credentials.
-        throw Failure("\(program.lastPathComponent) failed. Check the CLI and its user configuration.")
+        throw Failure(String(
+            localized: "\(program.lastPathComponent) failed. Check the CLI and its user configuration.",
+            comment: "Error when a client CLI command fails; placeholder is the CLI binary name"
+        ))
     }
 
     /// A client may leave a descendant holding stdout open. Neither EOF nor
@@ -46,22 +57,40 @@ extension AgentSetup {
     private func capture(_ process: Process, pipe: Pipe) throws -> Data {
         defer { if process.isRunning { process.terminate() } }
         let descriptor = pipe.fileHandleForReading.fileDescriptor
-        guard fcntl(descriptor, F_SETFL, O_NONBLOCK) == 0 else { throw Failure("Cannot read the CLI response.") }
+        guard fcntl(descriptor, F_SETFL, O_NONBLOCK) == 0 else {
+            throw Failure(String(
+                localized: "Cannot read the CLI response.",
+                comment: "Error when setting non-blocking mode on a client CLI pipe fails"
+            ))
+        }
         var result = Data()
         var bytes = [UInt8](repeating: 0, count: 8192)
         let deadline = ContinuousClock.now + .seconds(15)
         while ContinuousClock.now < deadline {
             let count = Darwin.read(descriptor, &bytes, bytes.count)
             if count > 0 {
-                guard result.count + count <= 1024 * 1024 else { throw Failure("Unexpectedly large CLI response.") }
+                guard result.count + count <= 1024 * 1024 else {
+                    throw Failure(String(
+                        localized: "Unexpectedly large CLI response.",
+                        comment: "Error when a client CLI outputs more than 1 MB"
+                    ))
+                }
                 result.append(bytes, count: count)
                 continue
             }
-            if count < 0 && errno != EAGAIN && errno != EINTR { throw Failure("Could not read the CLI response.") }
+            if count < 0 && errno != EAGAIN && errno != EINTR {
+                throw Failure(String(
+                    localized: "Could not read the CLI response.",
+                    comment: "Error when reading from a client CLI pipe fails"
+                ))
+            }
             if !process.isRunning { return result }
             Thread.sleep(forTimeInterval: 0.02)
         }
-        throw Failure("CLI timed out. Check its configuration and refresh.")
+        throw Failure(String(
+            localized: "CLI timed out. Check its configuration and refresh.",
+            comment: "Error when a client CLI command exceeds the 15-second timeout"
+        ))
     }
 
     func serverStatus(_ item: Item) throws -> State {
@@ -118,13 +147,24 @@ extension AgentSetup {
         var info = stat()
         guard lstat(file.path, &info) == 0 else {
             if errno == ENOENT { return Config(data: nil, root: [:], servers: [:]) }
-            throw Failure("Cannot read \(location(item)). Check permissions.")
+            throw Failure(String(
+                localized: "Cannot read \(location(item)). Check permissions.",
+                comment: "Error when reading a client configuration file fails; placeholder is the file path"
+            ))
         }
-        guard info.st_mode & S_IFMT == S_IFREG else { throw Failure("Manage this linked configuration manually.") }
+        guard info.st_mode & S_IFMT == S_IFREG else {
+            throw Failure(String(
+                localized: "Manage this linked configuration manually.",
+                comment: "Error when an agent client config file is a symlink rather than a regular file"
+            ))
+        }
         let data = try Data(contentsOf: file)
         guard let root = try JSONSerialization.jsonObject(with: data) as? JSONObject,
               let servers = (root["mcpServers"] ?? JSONObject()) as? JSONObject else {
-            throw Failure("Check the mcpServers object in \(location(item)).")
+            throw Failure(String(
+                localized: "Check the mcpServers object in \(location(item)).",
+                comment: "Error when a client JSON config has an invalid mcpServers section; placeholder is the file path"
+            ))
         }
         return Config(data: data, root: root, servers: servers)
     }
@@ -142,7 +182,10 @@ extension AgentSetup {
                 } else if !install, let entry = config.servers[name] as? JSONObject, access(for: entry) != .conflict {
                     config.servers.removeValue(forKey: name)
                 } else {
-                    throw Failure("Cursor configuration changed. Refresh and try again.")
+                    throw Failure(String(
+                        localized: "Cursor configuration changed. Refresh and try again.",
+                        comment: "Error when Cursor's mcp.json changed concurrently during an update"
+                    ))
                 }
                 config.root["mcpServers"] = config.servers
                 let options: JSONSerialization.WritingOptions = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
@@ -150,14 +193,27 @@ extension AgentSetup {
                 let temporary = file.deletingLastPathComponent().appendingPathComponent(".\(UUID().uuidString).tmp")
                 let manager = FileManager.default
                 guard manager.createFile(atPath: temporary.path, contents: data, attributes: [.posixPermissions: 0o600]) else {
-                    throw Failure("Cannot save Cursor configuration. Check file permissions.")
+                    throw Failure(String(
+                        localized: "Cannot save Cursor configuration. Check file permissions.",
+                        comment: "Error when creating the temporary file for Cursor's mcp.json fails"
+                    ))
                 }
                 defer { unlink(temporary.path) }
-                guard try read(.cursor).data == config.data else { throw Failure("Cursor configuration changed. Refresh and try again.") }
+                guard try read(.cursor).data == config.data else {
+                    throw Failure(String(
+                        localized: "Cursor configuration changed. Refresh and try again.",
+                        comment: "Error when Cursor's mcp.json changed concurrently during an update"
+                    ))
+                }
                 if config.data == nil {
                     try manager.moveItem(at: temporary, to: file)
                 } else {
-                    guard rename(temporary.path, file.path) == 0 else { throw Failure("Could not replace the Cursor configuration.") }
+                    guard rename(temporary.path, file.path) == 0 else {
+                        throw Failure(String(
+                            localized: "Could not replace the Cursor configuration.",
+                            comment: "Error when atomically replacing Cursor's mcp.json fails"
+                        ))
+                    }
                 }
             } catch { failure = error }
         }

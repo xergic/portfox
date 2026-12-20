@@ -18,7 +18,7 @@ struct LeftBehindBanner: View {
             HStack(spacing: 6) {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(Theme.warning)
-                Text(count == 1 ? "1 server left behind" : "\(count) servers left behind")
+                Text("\(count) servers left behind")
                     .foregroundStyle(Theme.primaryText)
                 Spacer(minLength: 8)
                 Button {

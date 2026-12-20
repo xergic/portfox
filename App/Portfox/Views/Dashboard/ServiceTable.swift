@@ -2,11 +2,21 @@ import PortfoxKit
 import SwiftUI
 
 enum ServiceColumn: String, CaseIterable {
-    case name = "Service"
-    case project = "Project"
-    case port = "Port"
-    case pid = "PID"
-    case source = "Started by"
+    case name
+    case project
+    case port
+    case pid
+    case source
+
+    var title: String {
+        switch self {
+        case .name: String(localized: "Service", comment: "Service table column header for the service name")
+        case .project: String(localized: "Project", comment: "Service table column header for the project name")
+        case .port: String(localized: "Port", comment: "Service table column header for the TCP port number")
+        case .pid: String(localized: "PID", comment: "Service table column header for the process ID")
+        case .source: String(localized: "Started by", comment: "Service table column header for what started the service")
+        }
+    }
 
     func before(_ lhs: RunningService, _ rhs: RunningService) -> Bool {
         switch self {
@@ -83,7 +93,7 @@ struct ServiceTable: View {
                     }
                 } label: {
                     HStack(spacing: 4) {
-                        Text(column.rawValue)
+                        Text(column.title)
                         Spacer(minLength: 0)
                         if dashboard.sortColumn == column {
                             Image(systemName: dashboard.ascending ? "chevron.up" : "chevron.down")
@@ -95,8 +105,12 @@ struct ServiceTable: View {
                 }
                 .buttonStyle(.plain)
                 .frame(width: column.width)
-                .accessibilityLabel("Sort by \(column.rawValue)")
-                .accessibilityValue(dashboard.sortColumn == column ? (dashboard.ascending ? "Ascending" : "Descending") : "")
+                .accessibilityLabel("Sort by \(column.title)")
+                .accessibilityValue(
+                    dashboard.sortColumn == column
+                        ? Text(dashboard.ascending ? "Ascending" : "Descending")
+                        : Text(verbatim: "")
+                )
             }
         }
         .font(.portDetail.weight(.medium))
@@ -134,7 +148,16 @@ struct ServiceTable: View {
                 Image(systemName: searching ? "magnifyingglass" : "server.rack")
                     .font(.title)
                     .foregroundStyle(Theme.secondaryText)
-                Text(searching ? "No matching services" : all ? state.emptyStateMessage : "No services in this view")
+                Text(
+                    searching
+                        ? String(localized: "No matching services", comment: "Empty state when search matches no services")
+                        : all
+                            ? state.emptyStateMessage
+                            : String(
+                                localized: "No services in this view",
+                                comment: "Empty state when a filtered dashboard scope has no services"
+                            )
+                )
                     .font(.headline)
                 if searching {
                     Button("Clear Search") { dashboard.search = "" }

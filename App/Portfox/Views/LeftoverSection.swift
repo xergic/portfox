@@ -12,7 +12,7 @@ struct LeftoverSection: View {
         let items = state.leftovers.items
         if state.leftovers.isEnabled, !items.isEmpty {
             VStack(alignment: .leading, spacing: 2) {
-                SectionHeader(title: "Left running by agents", trailing: items.count == 1 ? "1 process" : "\(items.count) processes")
+                SectionHeader(title: "Left running by agents", trailing: "\(items.count) processes")
                 RowList(items) { LeftoverRow(leftover: $0, forcedHover: forcesHover) }
             }
         }

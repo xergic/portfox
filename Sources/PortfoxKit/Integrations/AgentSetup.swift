@@ -80,7 +80,10 @@ public struct AgentSetup: Sendable {
         var info = stat()
         guard lstat(link, &info) == 0 else {
             if errno == ENOENT { return .missing }
-            throw Failure("Cannot inspect \(location(item)). Check permissions.")
+            throw Failure(String(
+                localized: "Cannot inspect \(location(item)). Check permissions.",
+                comment: "Error when inspecting an agent integration file or symlink fails; placeholder is the file path"
+            ))
         }
         guard info.st_mode & S_IFMT == S_IFLNK else { return .conflict }
         let destination = try FileManager.default.destinationOfSymbolicLink(atPath: link)
@@ -90,30 +93,50 @@ public struct AgentSetup: Sendable {
     /// The user confirmed the displayed state. Refuse changes made since the sheet opened.
     public func update(_ item: Item, from expected: State, manage: Bool = false) throws {
         guard try inspect(item) == expected, [.missing, .linked, .readOnly, .management].contains(expected) else {
-            throw Failure("Configuration changed or belongs to another installation. Refresh and check \(location(item)).")
+            throw Failure(String(
+                localized: "Configuration changed or belongs to another installation. Refresh and check \(location(item)).",
+                comment: "Error when an agent integration changed before updating; placeholder is the file path"
+            ))
         }
         let install = expected == .missing
         let manager = FileManager.default
         if install {
             guard !bundle.path.hasPrefix("/Volumes/"), !bundle.path.contains("/AppTranslocation/") else {
-                throw Failure("Move the app to Applications and reopen it first.")
+                throw Failure(String(
+                    localized: "Move the app to Applications and reopen it first.",
+                    comment: "Error when installing agent integrations from a disk image or translocated app"
+                ))
             }
-            guard manager.isExecutableFile(atPath: executable.path) else { throw Failure("The bundled CLI is missing. Reinstall the app.") }
+            guard manager.isExecutableFile(atPath: executable.path) else {
+                throw Failure(String(
+                    localized: "The bundled CLI is missing. Reinstall the app.",
+                    comment: "Error when the bundled portfox CLI executable is missing"
+                ))
+            }
         }
         if item.isServer {
             try updateServer(item, install: install, manage: manage)
         } else if install {
             if item != .cli, !manager.fileExists(atPath: target(item).appendingPathComponent("SKILL.md").path) {
-                throw Failure("The bundled skill is missing. Reinstall the app.")
+                throw Failure(String(
+                    localized: "The bundled skill is missing. Reinstall the app.",
+                    comment: "Error when the bundled agent skill files are missing"
+                ))
             }
             try manager.createDirectory(at: path(item).deletingLastPathComponent(), withIntermediateDirectories: true)
             try manager.createSymbolicLink(at: path(item), withDestinationURL: target(item))
         } else if unlink(path(item).path) != 0 {
-            throw Failure("Could not remove the link at \(location(item)). Check its permissions.")
+            throw Failure(String(
+                localized: "Could not remove the link at \(location(item)). Check its permissions.",
+                comment: "Error when removing an agent integration symlink fails; placeholder is the file path"
+            ))
         }
         let requested: State = item.isServer ? (manage ? .management : .readOnly) : .linked
         guard try inspect(item) == (install ? requested : .missing) else {
-            throw Failure("Could not verify the change. Inspect \(location(item)) before retrying.")
+            throw Failure(String(
+                localized: "Could not verify the change. Inspect \(location(item)) before retrying.",
+                comment: "Error when verifying an agent integration change fails; placeholder is the file path"
+            ))
         }
     }
 

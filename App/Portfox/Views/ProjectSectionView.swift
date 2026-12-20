@@ -128,8 +128,8 @@ struct ProjectSectionView: View {
 }
 
 struct SectionHeader: View {
-    let title: String
-    var trailing: String?
+    let title: LocalizedStringKey
+    var trailing: LocalizedStringKey?
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {

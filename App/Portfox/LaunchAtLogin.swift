@@ -24,7 +24,10 @@ final class LaunchAtLogin {
         } catch {
             // Registration fails for an unsigned build, which is the normal state
             // during development. Saying so beats a toggle that silently reverts.
-            lastError = "macOS refused the change. \(error.localizedDescription)"
+            lastError = String(
+                localized: "macOS refused the change. \(error.localizedDescription)",
+                comment: "Error shown in Settings when toggling Launch at Login fails; placeholder is the system error"
+            )
         }
         isEnabled = SMAppService.mainApp.status == .enabled
     }

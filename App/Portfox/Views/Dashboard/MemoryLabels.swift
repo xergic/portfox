@@ -80,7 +80,7 @@ struct ServiceMetrics: View {
         .background(CardBackground())
     }
 
-    private func metric(_ label: String, _ value: String?) -> some View {
+    private func metric(_ label: LocalizedStringKey, _ value: String?) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(label)
                 .font(.portCaption)
@@ -133,5 +133,5 @@ struct ProcessCPULabel: View {
 enum CPUFormat {
     /// Percent of one core, as Activity Monitor reports it, so a service using
     /// four of them reads 400%.
-    static func short(_ percent: Int) -> String { "\(percent)%" }
+    static func short(_ percent: Int) -> String { percent.formatted(.percent.grouping(.never)) }
 }

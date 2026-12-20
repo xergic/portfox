@@ -10,9 +10,16 @@ enum AppAppearance: String, CaseIterable, Sendable {
 
     var displayName: String {
         switch self {
-        case .system: "System"
-        case .light: "Light"
-        case .dark: "Dark"
+        case .system:
+            String(
+                localized: "appearance.theme.system",
+                defaultValue: "System",
+                comment: "Appearance theme option following macOS system appearance"
+            )
+        case .light:
+            String(localized: "Light", comment: "Appearance theme option for light mode")
+        case .dark:
+            String(localized: "Dark", comment: "Appearance theme option for dark mode")
         }
     }
 

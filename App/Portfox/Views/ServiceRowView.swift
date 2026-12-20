@@ -222,8 +222,14 @@ struct ServiceRowView: View {
                 .help("Started by Localfox and served at \(domain)")
         }
         if let port = duplicateOf {
-            TintedBadge(text: "Duplicate", tint: Theme.warning)
-                .help("The same server already runs on port \(port)")
+            TintedBadge(
+                text: String(
+                    localized: "Duplicate",
+                    comment: "Badge on a service row when another copy of the same dev server is already running"
+                ),
+                tint: Theme.warning
+            )
+                .help("The same server already runs on port \(String(port))")
         }
     }
 
@@ -390,7 +396,7 @@ struct ServiceContextMenu: View {
         if let container = service.container {
             Text("Container \(container.name) · \(container.image)")
         } else {
-            Text("PID \(service.listenerProcess.pid) · stops \(service.rootProcess.pid)")
+            Text("PID \(String(service.listenerProcess.pid)) · stops \(String(service.rootProcess.pid))")
         }
     }
 }

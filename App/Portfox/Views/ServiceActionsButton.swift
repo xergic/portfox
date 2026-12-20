@@ -43,13 +43,24 @@ private struct ServiceActions: View {
     @State private var query = ""
     @State private var index = 0
 
-    private enum Action: String {
-        case open = "Open in Browser"
-        case copyURL = "Copy URL"
-        case copyPort = "Copy Port"
-        case reveal = "Reveal in Finder"
-        case restart = "Restart Service"
-        case stop = "Stop Service"
+    private enum Action: Hashable {
+        case open
+        case copyURL
+        case copyPort
+        case reveal
+        case restart
+        case stop
+
+        var title: String {
+            switch self {
+            case .open: String(localized: "Open in Browser", comment: "Quick action to open the service in the browser")
+            case .copyURL: String(localized: "Copy URL", comment: "Quick action to copy the service URL")
+            case .copyPort: String(localized: "Copy Port", comment: "Quick action to copy the service port")
+            case .reveal: String(localized: "Reveal in Finder", comment: "Quick action to reveal the service directory in Finder")
+            case .restart: String(localized: "Restart Service", comment: "Quick action to restart the service")
+            case .stop: String(localized: "Stop Service", comment: "Quick action to stop the service")
+            }
+        }
 
         var symbol: String {
             switch self {
@@ -67,7 +78,7 @@ private struct ServiceActions: View {
         if service.revealDirectory != nil { items.append(.reveal) }
         if state.canRestart, state.relaunchableServiceIDs.contains(service.id) { items.append(.restart) }
         if service.hasHostProcess { items.append(.stop) }
-        return items.filter { query.isEmpty || $0.rawValue.localizedCaseInsensitiveContains(query) }
+        return items.filter { query.isEmpty || $0.title.localizedCaseInsensitiveContains(query) }
     }
 
     var body: some View {
@@ -82,7 +93,7 @@ private struct ServiceActions: View {
             SearchField(text: $query, prompt: "Find an action", focusesOnAppear: true)
             ForEach(Array(matches.enumerated()), id: \.element) { offset, item in
                 Button { perform(item) } label: {
-                    Label(item.rawValue, systemImage: item.symbol)
+                    Label(item.title, systemImage: item.symbol)
                         .foregroundStyle(offset == index ? .white : item == .stop ? Theme.danger : Theme.primaryText)
                         .padding(7)
                         .frame(maxWidth: .infinity, alignment: .leading)

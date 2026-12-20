@@ -15,10 +15,10 @@ struct WarningPreferences: View {
             }
             PreferenceDivider()
             limitRow("One server", selection: $limits.perServiceGB, choices: MemoryAlerts.perServiceChoices,
-                     isEnabled: state.warnsAboutMemory) { "\($0) GB" }
+                     isEnabled: state.warnsAboutMemory) { ByteFormat.short(UInt64($0) << 30) }
             PreferenceDivider()
             limitRow("All servers", selection: $limits.totalGB, choices: MemoryAlerts.totalChoices,
-                     isEnabled: state.warnsAboutMemory) { "\($0) GB" }
+                     isEnabled: state.warnsAboutMemory) { ByteFormat.short(UInt64($0) << 30) }
             PreferenceDivider()
             PreferenceRow(title: "Warn about idle agent servers", subtitle: idleSubtitle) {
                 PreferenceSwitch(isOn: $state.warnsAboutIdleServers)
@@ -30,7 +30,7 @@ struct WarningPreferences: View {
     }
 
     private func limitRow(
-        _ title: String,
+        _ title: LocalizedStringKey,
         selection: Binding<Int>,
         choices: [Int],
         isEnabled: Bool,
@@ -42,12 +42,12 @@ struct WarningPreferences: View {
         .opacity(isEnabled ? 1 : 0.4)
     }
 
-    private var memorySubtitle: String {
+    private var memorySubtitle: LocalizedStringKey {
         blocker(isOn: state.warnsAboutMemory)
             ?? "One banner when a dev server, or all of them together, passes a limit. Databases are left out."
     }
 
-    private var idleSubtitle: String {
+    private var idleSubtitle: LocalizedStringKey {
         if state.warnsAboutIdleServers, state.automaticRefresh, !state.notifier.isAuthorized {
             return "Rows show idle time. Banners need notifications, which macOS has not allowed for Portfox."
         }
@@ -56,7 +56,7 @@ struct WarningPreferences: View {
     }
 
     /// Says why a checked box stays quiet, rather than letting it look broken.
-    private func blocker(isOn: Bool) -> String? {
+    private func blocker(isOn: Bool) -> LocalizedStringKey? {
         guard isOn else { return nil }
         if !state.notifier.isAuthorized { return "Needs notifications, which macOS has not allowed for Portfox." }
         if !state.automaticRefresh {

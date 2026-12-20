@@ -23,7 +23,7 @@ struct PreferencesCard<Content: View>: View {
 
 /// A titled group of rows in a card, the preferences twin of `DetailCard`.
 struct PreferencesSection<Content: View>: View {
-    let title: String
+    let title: LocalizedStringKey
     @ViewBuilder let content: () -> Content
 
     var body: some View {
@@ -45,20 +45,44 @@ struct PreferenceDivider: View {
 }
 
 struct PreferenceRow<Leading: View, Control: View>: View {
-    let title: String
-    var subtitle: String?
+    let title: Text
+    var subtitle: Text?
     @ViewBuilder var leading: () -> Leading
     @ViewBuilder let control: () -> Control
+
+    init(
+        title: LocalizedStringKey,
+        subtitle: LocalizedStringKey? = nil,
+        @ViewBuilder leading: @escaping () -> Leading,
+        @ViewBuilder control: @escaping () -> Control
+    ) {
+        self.title = Text(title)
+        self.subtitle = subtitle.map { Text($0) }
+        self.leading = leading
+        self.control = control
+    }
+
+    init(
+        verbatimTitle: String,
+        verbatimSubtitle: String? = nil,
+        @ViewBuilder leading: @escaping () -> Leading,
+        @ViewBuilder control: @escaping () -> Control
+    ) {
+        self.title = Text(verbatim: verbatimTitle)
+        self.subtitle = verbatimSubtitle.map { Text(verbatim: $0) }
+        self.leading = leading
+        self.control = control
+    }
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
             leading()
             VStack(alignment: .leading, spacing: 4) {
-                Text(title)
+                title
                     .font(.body)
                     .foregroundStyle(Theme.primaryText)
                 if let subtitle {
-                    Text(subtitle)
+                    subtitle
                         .font(.callout)
                         .foregroundStyle(Theme.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
@@ -75,7 +99,7 @@ struct PreferenceRow<Leading: View, Control: View>: View {
 }
 
 extension PreferenceRow where Leading == EmptyView {
-    init(title: String, subtitle: String? = nil, @ViewBuilder control: @escaping () -> Control) {
+    init(title: LocalizedStringKey, subtitle: LocalizedStringKey? = nil, @ViewBuilder control: @escaping () -> Control) {
         self.init(title: title, subtitle: subtitle, leading: { EmptyView() }, control: control)
     }
 }
@@ -88,7 +112,7 @@ extension PreferenceRow where Leading == EmptyView {
 struct AppMenu: View {
     let apps: [ExternalApp]
     @Binding var selection: String?
-    let fallback: String
+    let fallback: LocalizedStringKey
 
     var body: some View {
         if apps.isEmpty {
@@ -101,7 +125,7 @@ struct AppMenu: View {
                     Button(app.name) { selection = app.bundleID }
                 }
             } label: {
-                Text(currentName)
+                currentLabel
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(Theme.primaryText)
             }
@@ -115,8 +139,13 @@ struct AppMenu: View {
 
     /// Resolved the same way the actions resolve it, so the row cannot claim one
     /// app while Open in… launches another.
-    private var currentName: String {
-        ExternalApps.resolve(selection, among: apps)?.name ?? fallback
+    @ViewBuilder
+    private var currentLabel: some View {
+        if let name = ExternalApps.resolve(selection, among: apps)?.name {
+            Text(name)
+        } else {
+            Text(fallback)
+        }
     }
 }
 
@@ -124,7 +153,7 @@ struct PreferenceSwitch: View {
     @Binding var isOn: Bool
 
     var body: some View {
-        Toggle("", isOn: $isOn)
+        Toggle(isOn: $isOn) { EmptyView() }
             .labelsHidden()
             .toggleStyle(.switch)
             .controlSize(.small)
@@ -137,10 +166,12 @@ struct SegmentedControl<Value: Hashable>: View {
     var isEnabled = true
 
     var body: some View {
-        Picker("", selection: $selection) {
+        Picker(selection: $selection) {
             ForEach(options, id: \.value) { option in
                 Text(option.label).tag(option.value)
             }
+        } label: {
+            EmptyView()
         }
         .labelsHidden()
         .pickerStyle(.segmented)

@@ -72,7 +72,12 @@ public struct IdleWatch: Equatable, Sendable {
         }
     }
 
-    public static func label(minutes: Int) -> String { "Idle " + duration(minutes: minutes) }
+    public static func label(minutes: Int) -> String {
+        String(
+            localized: "Idle \(duration(minutes: minutes))",
+            comment: "Badge on a service row showing how long an agent-started server has been idle; placeholder is a compact duration"
+        )
+    }
 
     /// "45m", "2h", "2h 15m": the row badge, the dashboard and the limit picker.
     public static func duration(minutes: Int) -> String {

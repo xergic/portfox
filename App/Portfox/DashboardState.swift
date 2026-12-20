@@ -13,15 +13,18 @@ final class DashboardState {
 
         func title(in result: ScanResult) -> String {
             switch self {
-            case .all: "All Services"
-            case .development: "Development"
-            case .web: "Web"
-            case .api: "API"
-            case .infrastructure: "Infrastructure"
-            case .leftBehind: "Left Behind"
-            case .system: "System"
-            case .ignored: "Ignored"
-            case .project(let id): result.groups.first { $0.id == id }?.project.name ?? "Project"
+            case .all: String(localized: "All Services", comment: "Dashboard sidebar scope showing all visible services")
+            case .development: String(localized: "Development", comment: "Dashboard sidebar scope showing development services")
+            case .web: String(localized: "Web", comment: "Dashboard sidebar category showing web services")
+            case .api: String(localized: "API", comment: "Dashboard sidebar category showing API and tooling services")
+            case .infrastructure: String(localized: "Infrastructure", comment: "Dashboard sidebar scope showing databases and daemons")
+            case .leftBehind:
+                String(localized: "Left Behind", comment: "Dashboard sidebar scope showing orphaned, ended, or duplicate services")
+            case .system: String(localized: "System", comment: "Dashboard sidebar scope showing system listeners")
+            case .ignored: String(localized: "Ignored", comment: "Dashboard sidebar scope showing ignored services")
+            case .project(let id):
+                result.groups.first { $0.id == id }?.project.name
+                    ?? String(localized: "Project", comment: "Fallback dashboard title when a selected project is no longer present")
             }
         }
     }

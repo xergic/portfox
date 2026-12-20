@@ -3,7 +3,7 @@ import SwiftUI
 /// The search box shared by the popover and the dashboard sidebar.
 struct SearchField: View {
     @Binding var text: String
-    let prompt: String
+    let prompt: LocalizedStringResource
     /// Takes the keyboard as soon as the field appears.
     var focusesOnAppear = false
     /// False under `ImageRenderer`, where a `TextField` is NSTextField-backed and
@@ -20,12 +20,12 @@ struct SearchField: View {
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(Theme.secondaryText)
             if isLive {
-                TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(Theme.secondaryText))
+                TextField(String(localized: prompt), text: $text, prompt: Text(prompt).foregroundStyle(Theme.secondaryText))
                     .textFieldStyle(.plain)
                     .font(.body)
                     .foregroundStyle(Theme.primaryText)
                     .focused($isFocused)
-                    .accessibilityLabel(prompt)
+                    .accessibilityLabel(Text(prompt))
                     .onAppear { if focusesOnAppear { isFocused = true } }
                     .onKeyPress(.escape) {
                         guard !text.isEmpty else { return .ignored }
@@ -33,7 +33,7 @@ struct SearchField: View {
                         return .handled
                     }
             } else {
-                Text(text.isEmpty ? prompt : text)
+                Text(text.isEmpty ? String(localized: prompt) : text)
                     .font(.body)
                     .foregroundStyle(text.isEmpty ? Theme.secondaryText : Theme.primaryText)
                     .frame(maxWidth: .infinity, alignment: .leading)

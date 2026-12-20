@@ -16,19 +16,40 @@ public enum RelaunchRefusal: Error, Equatable, Sendable {
     public var reason: String {
         switch self {
         case .noWorkingDirectory:
-            "its working directory could not be read"
+            String(
+                localized: "its working directory could not be read",
+                comment: "Clause completing 'Portfox cannot restart <service> because <reason>.'"
+            )
         case .workingDirectoryGone(let path):
-            "its working directory no longer exists (\(path))"
+            String(
+                localized: "its working directory no longer exists (\(path))",
+                comment: "Clause completing 'Portfox cannot restart <service> because <reason>.'; placeholder is a directory path"
+            )
         case .noCommand:
-            "its command line could not be read"
+            String(
+                localized: "its command line could not be read",
+                comment: "Clause completing 'Portfox cannot restart <service> because <reason>.'"
+            )
         case .executableGone(let path):
-            "its executable is gone (\(path))"
+            String(
+                localized: "its executable is gone (\(path))",
+                comment: "Clause completing 'Portfox cannot restart <service> because <reason>.'; placeholder is an executable path"
+            )
         case .boundaryProcess:
-            "it is a shell or terminal session, not a service Portfox started"
+            String(
+                localized: "it is a shell or terminal session, not a service Portfox started",
+                comment: "Clause completing 'Portfox cannot restart <service> because <reason>.'"
+            )
         case .managedService:
-            "it is a database or daemon, restarted by whatever installed it rather than from a terminal"
+            String(
+                localized: "it is a database or daemon, restarted by whatever installed it rather than from a terminal",
+                comment: "Clause completing 'Portfox cannot restart <service> because <reason>.'"
+            )
         case .orphaned:
-            "the process that launched it has exited, so its command line is a child's, not the one you ran"
+            String(
+                localized: "the process that launched it has exited, so its command line is a child's, not the one you ran",
+                comment: "Clause completing 'Portfox cannot restart <service> because <reason>.'"
+            )
         }
     }
 }
@@ -49,7 +70,10 @@ public struct RelaunchCommand: Equatable, Sendable {
     /// The screen and scrollback are cleared first, because the terminal echoes
     /// the temporary script's path as the command it ran, and that path is noise.
     public var script: String {
-        let banner = "Started by Portfox in \((directory as NSString).abbreviatingWithTildeInPath)"
+        let banner = String(
+            localized: "Started by Portfox in \((directory as NSString).abbreviatingWithTildeInPath)",
+            comment: "First line a restarted service prints in the terminal; placeholder is a directory path"
+        )
         return """
         #!/bin/zsh -l
         printf '\\033[2J\\033[3J\\033[H'

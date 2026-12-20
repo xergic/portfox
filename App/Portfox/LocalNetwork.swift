@@ -57,7 +57,10 @@ extension AppState {
     /// `0.0.0.0` can be pasted into a client on another machine.
     func copyNetworkAddress(_ service: RunningService) {
         guard let host = LocalNetwork.ipv4Address(), let address = service.networkAddress(macAddress: host) else {
-            report("This Mac is not on a network another device can reach.")
+            report(String(
+                localized: "This Mac is not on a network another device can reach.",
+                comment: "Error banner when copying a LAN address while the Mac has no reachable network interface"
+            ))
             return
         }
         copy(service.networkURL(macAddress: host)?.absoluteString ?? address)

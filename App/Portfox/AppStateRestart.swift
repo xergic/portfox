@@ -29,7 +29,10 @@ extension AppState {
         // one socket is a worse afternoon than a restart that did not happen.
         guard outcome.didStop else {
             await refresh(.afterAction)
-            report(problem ?? "\(service.displayName) did not stop, so it was not restarted.")
+            report(problem ?? String(
+                localized: "\(service.displayName) did not stop, so it was not restarted.",
+                comment: "Error banner when restarting a service fails because it did not stop; placeholder is the service name"
+            ))
             return
         }
 
@@ -48,7 +51,10 @@ extension AppState {
         guard let terminal = relaunchTerminal(for: service), let command = relaunchCommand(for: service) else { return }
         await refresh(.afterAction)
         guard !isRunningAgain(service) else {
-            report("\(service.displayName) is already running again, so Portfox did not start a second copy.")
+            report(String(
+                localized: "\(service.displayName) is already running again, so Portfox did not start a second copy.",
+                comment: "Error banner when Start Again is clicked for a service that is already running; placeholder is the service name"
+            ))
             return
         }
         arrivals.expectReturn(of: service)
@@ -63,15 +69,26 @@ extension AppState {
             Telemetry.send(.serviceRestarted(service))
             return nil
         } catch {
-            return "\(service.displayName) could not be started again. \(error.localizedDescription)"
+            return String(
+                localized: "\(service.displayName) could not be started again. \(error.localizedDescription)",
+                comment: "Error banner when relaunching a service fails; placeholders are service name and system error"
+            )
         }
     }
 
     private func relaunchTerminal(for service: RunningService) -> ExternalApp? {
         guard let terminal = terminalApp, terminal.runsHandedOverScript else {
-            let name = terminalApp?.name ?? "This terminal"
-            report("\(name) cannot be asked to run a command, "
-                + "so Portfox cannot restart \(service.displayName).")
+            if let terminal = terminalApp {
+                report(String(
+                    localized: "\(terminal.name) cannot be asked to run a command, so Portfox cannot restart \(service.displayName).",
+                    comment: "Error when terminal cannot run scripts; placeholders are terminal name and service name"
+                ))
+            } else {
+                report(String(
+                    localized: "This terminal cannot be asked to run a command, so Portfox cannot restart \(service.displayName).",
+                    comment: "Error when no supported terminal is configured for restart; placeholder is service name"
+                ))
+            }
             return nil
         }
         return terminal
@@ -98,7 +115,10 @@ extension AppState {
         case .success(let command):
             return command
         case .failure(let refusal):
-            report("Portfox cannot restart \(service.displayName) because \(refusal.reason).")
+            report(String(
+                localized: "Portfox cannot restart \(service.displayName) because \(refusal.reason).",
+                comment: "Error when restart is refused; placeholders are service name and RelaunchRefusal.reason"
+            ))
             return nil
         }
     }

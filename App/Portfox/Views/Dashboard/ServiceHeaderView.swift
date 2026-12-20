@@ -71,7 +71,7 @@ struct ServiceHeaderView: View {
         }
     }
 
-    private var copyLabel: String { service.browserURL == nil ? "Copy Port" : "Copy URL" }
+    private var copyLabel: LocalizedStringKey { service.browserURL == nil ? "Copy Port" : "Copy URL" }
 
     private var stopButton: some View {
         state.isStubborn(service)

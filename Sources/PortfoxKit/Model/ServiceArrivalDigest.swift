@@ -18,16 +18,27 @@ public struct ServiceArrivalDigest: Sendable, Equatable {
         guard let first = services.first else { return nil }
 
         guard services.count > 1 else {
-            title = "\(first.displayName) on port \(first.port)"
+            title = String(
+                localized: "\(first.displayName) on port \(String(first.port))",
+                comment: "Arrival notification title when one service starts; first placeholder is service name, second is port number"
+            )
             body = first.project?.name ?? first.subtitle ?? ""
             return
         }
 
-        title = "\(services.count) new services"
+        title = String(
+            localized: "\(services.count) new services",
+            comment: "Arrival notification title when multiple services start; placeholder is the count"
+        )
         let named = services.prefix(Self.namedLimit)
             .map { "\($0.displayName) :\($0.port)" }
             .joined(separator: ", ")
         let remaining = services.count - Self.namedLimit
-        body = remaining > 0 ? "\(named), and \(remaining) more" : named
+        body = remaining > 0
+            ? String(
+                localized: "\(named), and \(remaining) more",
+                comment: "Arrival notification body listing services followed by how many more started"
+            )
+            : named
     }
 }

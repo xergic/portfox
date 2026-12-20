@@ -36,16 +36,31 @@ extension AppState {
             switch crossing {
             case let .service(id, bytes):
                 guard let server = servers.first(where: { $0.id == id }) else { continue }
+                let limit = ByteFormat.short(UInt64(memoryAlerts.perServiceGB) << 30)
+                let overLimit = String(
+                    localized: "over your \(limit) limit",
+                    comment: "Memory warning notification detail; placeholder is the formatted byte limit such as 4 GB"
+                )
                 notifier.postMemoryWarning(
-                    title: "\(server.displayName) is using \(ByteFormat.short(bytes))",
-                    body: [server.project?.name, "Port \(server.port)", "over your \(memoryAlerts.perServiceGB) GB limit"]
+                    title: String(
+                        localized: "\(server.displayName) is using \(ByteFormat.short(bytes))",
+                        comment: "Memory warning title: service name and formatted memory size"
+                    ),
+                    body: [server.project?.name, server.portLabel, overLimit]
                         .compactMap { $0 }
                         .joined(separator: " · ")
                 )
             case let .total(bytes):
+                let limit = ByteFormat.short(UInt64(memoryAlerts.totalGB) << 30)
                 notifier.postMemoryWarning(
-                    title: "Dev servers are using \(ByteFormat.short(bytes))",
-                    body: "\(servers.count) servers together, over your \(memoryAlerts.totalGB) GB limit"
+                    title: String(
+                        localized: "Dev servers are using \(ByteFormat.short(bytes))",
+                        comment: "Memory warning title for total dev server memory; placeholder is formatted size"
+                    ),
+                    body: String(
+                        localized: "\(servers.count) servers together, over your \(limit) limit",
+                        comment: "Memory warning notification body for total memory; placeholders are server count and formatted byte limit"
+                    )
                 )
             }
         }

@@ -98,7 +98,11 @@ enum ExternalAppError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .notInstalled(let name): "\(name) is not installed."
+        case .notInstalled(let name):
+            String(
+                localized: "\(name) is not installed.",
+                comment: "Error when trying to open a directory with an external app that is not installed; placeholder is the app name"
+            )
         }
     }
 }

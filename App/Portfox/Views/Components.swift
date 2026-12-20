@@ -4,7 +4,7 @@ import SwiftUI
 /// A coloured dot, a bold figure and a label, as in "• 3 infrastructure".
 struct SummaryCount: View {
     let value: String
-    let label: String
+    let label: LocalizedStringKey
     let dot: Color
 
     var body: some View {
@@ -66,7 +66,13 @@ struct OriginBadge: View {
                         .frame(width: 12, height: 12)
                         .foregroundStyle(Theme.primaryText)
                     if origin.isAbandoned {
-                        TintedBadge(text: "Ended", tint: tint)
+                        TintedBadge(
+                            text: String(
+                                localized: "Ended",
+                                comment: "Badge beside a coding agent icon showing its session has ended"
+                            ),
+                            tint: tint
+                        )
                     }
                 }
                 .fixedSize()
@@ -88,11 +94,28 @@ struct OriginBadge: View {
 
     private var help: String {
         let what = switch origin {
-        case .orphaned: "Orphaned: its parent exited, so nothing will stop it"
-        case .agent(let agent): "Started by \(agent.displayName)"
-        case .agentEnded(let agent): "Started by \(agent.displayName), and the session has ended"
+        case .orphaned:
+            String(
+                localized: "Orphaned: its parent exited, so nothing will stop it",
+                comment: "Tooltip on the Orphaned badge"
+            )
+        case .agent(let agent):
+            String(
+                localized: "Started by \(agent.displayName)",
+                comment: "Tooltip or notification text naming the coding agent that started a service"
+            )
+        case .agentEnded(let agent):
+            String(
+                localized: "Started by \(agent.displayName), and the session has ended",
+                comment: "Tooltip on an ended agent badge; placeholder is the agent name"
+            )
         }
-        return [what, sessionTitle.map { "Session: \($0)" }].compactMap(\.self).joined(separator: "\n")
+        return [what, sessionTitle.map {
+            String(
+                localized: "Session: \($0)",
+                comment: "Second line of agent badge tooltip showing the agent session title; placeholder is the session title"
+            )
+        }].compactMap(\.self).joined(separator: "\n")
     }
 }
 
@@ -134,7 +157,7 @@ private extension View {
 /// every other one is the same outlined control, told apart by icon and tint.
 struct ActionButton: View {
     let symbol: String
-    let label: String
+    let label: LocalizedStringKey
     var isPrimary = false
     var tint: Color = Theme.primaryText
     let action: () -> Void

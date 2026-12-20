@@ -4,7 +4,7 @@ import SwiftUI
 
 struct PreferencesSheet: View {
     /// How a service gets onto the ignore list, shown wherever the list is empty.
-    private static let ignoreHint = "Right-click any service and choose Ignore Service to hide it everywhere"
+    private static let ignoreHint: LocalizedStringKey = "Right-click any service and choose Ignore Service to hide it everywhere"
 
     @Environment(AppState.self) private var state
     @Environment(\.dismiss) private var dismiss
@@ -136,7 +136,7 @@ struct PreferencesSheet: View {
 
     /// Nothing is scanned in the background with the loop off, so an arrival is
     /// only noticed the next time a window opens.
-    private var arrivalSubtitle: String {
+    private var arrivalSubtitle: LocalizedStringKey {
         state.automaticRefresh
             ? "A banner when something starts listening. Ignored and system ports are left out."
             : "Automatic refresh is off. Nothing is scanned in the background."
@@ -219,7 +219,7 @@ extension PreferencesSheet {
 
     /// CPU is a rate measured between two ticks. With the loop off there is never
     /// a second tick, so the row would sit empty and the toggle would look broken.
-    private var cpuSubtitle: String {
+    private var cpuSubtitle: LocalizedStringKey {
         state.automaticRefresh
             ? "Percent of one core, listener and workers together, as Activity Monitor counts it"
             : "Automatic refresh is off. It is measured between two scans."
@@ -249,15 +249,15 @@ extension PreferencesSheet {
         }
     }
 
-    private var terminalSubtitle: String {
+    private var terminalSubtitle: LocalizedStringKey {
         guard let terminal = state.terminalApp else {
             return "Opens a window in the directory the service runs in"
         }
         if state.canRestart {
             return "Opens a window in the directory the service runs in, and runs Restart"
         }
-        return "Opens a window in the directory the service runs in. \(terminal.name) "
-            + "cannot be asked to run a command, so Restart becomes Stop and Copy Command."
+        // swiftlint:disable:next line_length
+        return "Opens a window in the directory the service runs in. \(terminal.name) cannot be asked to run a command, so Restart becomes Stop and Copy Command."
     }
 
     private var filteringSection: some View {
@@ -336,7 +336,7 @@ extension PreferencesSheet {
         }
     }
 
-    private var ignoredSubtitle: String {
+    private var ignoredSubtitle: LocalizedStringKey {
         state.ignoredEntries.isEmpty ? Self.ignoreHint : "Hidden from every list, matched by port and project or binary"
     }
 
@@ -424,8 +424,8 @@ extension PreferencesSheet {
 
 /// A settings row that opens a screen of its own, showing what is behind it.
 private struct DisclosureRow: View {
-    let title: String
-    let subtitle: String
+    let title: LocalizedStringKey
+    let subtitle: LocalizedStringKey
     let value: String?
     let action: () -> Void
 
@@ -435,9 +435,15 @@ private struct DisclosureRow: View {
         Button(action: action) {
             PreferenceRow(title: title, subtitle: subtitle) {
                 HStack(spacing: 6) {
-                    Text(value ?? "None")
-                        .font(value == nil ? .portCaption : .portVersion)
-                        .foregroundStyle(Theme.tertiaryText)
+                    Group {
+                        if let value {
+                            Text(value)
+                        } else {
+                            Text("None", comment: "Shown on the Ignored services row when no services are ignored")
+                        }
+                    }
+                    .font(value == nil ? .portCaption : .portVersion)
+                    .foregroundStyle(Theme.tertiaryText)
                     Image(systemName: "chevron.right")
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(isHovering ? Theme.primaryText : Theme.tertiaryText)
@@ -458,7 +464,7 @@ private struct IgnoredServiceRow: View {
     let onRemove: () -> Void
 
     var body: some View {
-        PreferenceRow(title: entry.name, subtitle: entry.detail) {
+        PreferenceRow(verbatimTitle: entry.name, verbatimSubtitle: entry.detail) {
             PortPill(port: entry.port)
         } control: {
             IconButton(symbol: "xmark", help: "Stop ignoring \(entry.name)", action: onRemove)

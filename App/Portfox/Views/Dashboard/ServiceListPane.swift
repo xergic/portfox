@@ -70,7 +70,7 @@ struct ServiceListPane: View {
         .padding(.horizontal, 9)
     }
 
-    private func heading(_ title: String) -> some View {
+    private func heading(_ title: LocalizedStringKey) -> some View {
         Text(title)
             .groupLabelStyle()
             .padding(.leading, 9)

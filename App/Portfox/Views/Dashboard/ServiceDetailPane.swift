@@ -36,9 +36,12 @@ struct ServiceDetailPane: View {
         VStack(alignment: .leading, spacing: 12) {
             ServiceHeaderView(service: service, projectIconPath: service.project?.iconPath)
             if let origin = service.origin, origin.isAbandoned {
-                let reason = origin.agent.map { "The \($0.displayName) session ended" } ?? "The parent process exited"
-                Label("\(reason). \(service.displayName) is still listening on port \(String(service.port)).",
-                      systemImage: "exclamationmark.triangle")
+                let warning: LocalizedStringKey = if let agent = origin.agent {
+                    "The \(agent.displayName) session ended. \(service.displayName) is still listening on port \(String(service.port))."
+                } else {
+                    "The parent process exited. \(service.displayName) is still listening on port \(String(service.port))."
+                }
+                Label(warning, systemImage: "exclamationmark.triangle")
                     .font(.portDetail).foregroundStyle(Theme.warning)
             }
             if showsMetrics {
@@ -99,7 +102,10 @@ struct ServiceDetailPane: View {
                 if let port = state.duplicateOriginalPorts[service.id] {
                     LabeledRow(
                         label: "Duplicate",
-                        value: "The same server already runs on port \(port)",
+                        value: String(
+                            localized: "The same server already runs on port \(String(port))",
+                            comment: "Explanation shown for a duplicate dev server; placeholder is the original server's port number"
+                        ),
                         layout: .inline,
                         valueFont: .portDetail,
                         valueColor: Theme.warning
@@ -187,7 +193,7 @@ struct ServiceDetailPane: View {
         .padding(.top, 2)
     }
 
-    private var inspectLabel: String {
+    private var inspectLabel: LocalizedStringKey {
         dashboard.probeResult(for: service) == nil ? "Inspect" : "Inspect again"
     }
 

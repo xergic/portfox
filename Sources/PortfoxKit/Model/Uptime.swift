@@ -7,8 +7,13 @@ public enum Uptime {
     /// When it started, for the dashboard header: "3h ago".
     public static func label(since start: Date, now: Date = Date()) -> String {
         let interval = now.timeIntervalSince(start)
-        guard interval >= 10 else { return "just now" }
-        return duration(seconds: Int(interval)) + " ago"
+        guard interval >= 10 else {
+            return String(localized: "just now", comment: "Relative start time when a process started less than 10 seconds ago")
+        }
+        return String(
+            localized: "\(duration(seconds: Int(interval))) ago",
+            comment: "Relative start time of a process; placeholder is a compact duration such as 3h or 1m"
+        )
     }
 
     /// How long it has been up, for a list row: "3h".

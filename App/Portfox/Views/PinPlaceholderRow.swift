@@ -84,7 +84,13 @@ struct PinPlaceholderRow: View {
     }
 
     private var detail: String {
-        [pin.detail, isWaiting ? "Waiting for it to start" : "Not running"].compactMap(\.self).joined(separator: " · ")
+        let status = isWaiting
+            ? String(
+                localized: "Waiting for it to start",
+                comment: "Subtitle on a stopped pinned service row when Portfox is waiting for it to start"
+            )
+            : String(localized: "Not running", comment: "Subtitle on a stopped pinned service row")
+        return [pin.detail, status].compactMap(\.self).joined(separator: " · ")
     }
 
     private var isWaiting: Bool { state.isWaiting(for: state.waitTarget(of: pin)) }

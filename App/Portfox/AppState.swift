@@ -398,7 +398,7 @@ final class AppState {
             await refreshLeftovers()
             if lastError != nil { lastError = nil }
         } catch {
-            lastError = "Could not read listening ports. \(error.localizedDescription)"
+            lastError = String(localized: "Could not read listening ports. \(error.localizedDescription)")
         }
     }
 
@@ -425,9 +425,10 @@ final class AppState {
     /// on the ignore list would send the user to the wrong preference.
     var emptyStateMessage: String {
         if hidesDaemons, !rawResult.standalone.isEmpty {
-            return "Only infrastructure and daemons are running, and those are hidden"
+            return String(localized: "Only infrastructure and daemons are running, and those are hidden")
         }
-        return hasIgnoredServices ? "Every running service is ignored" : "No development services running"
+        if hasIgnoredServices { return String(localized: "Every running service is ignored") }
+        return String(localized: "No development services running")
     }
 
     /// Splits the last scan into what the user sees and what they hid.
@@ -542,16 +543,12 @@ final class AppState {
     /// Nil for `stillRunning`, which a service row answers with Force Stop.
     static func message(for outcome: ProcessController.Outcome, name: String) -> String? {
         switch outcome {
-        case .exited, .notFound, .stillRunning:
-            return nil
+        case .exited, .notFound, .stillRunning: return nil
         case .exitedLeavingChildren(let pids):
             let list = pids.map(String.init).joined(separator: ", ")
-            let plural = pids.count == 1 ? "" : "es"
-            return "\(name) stopped. \(pids.count) child process\(plural) ignored the stop signal: PID \(list)."
-        case .notPermitted:
-            return "\(name) belongs to another user, so Portfox cannot stop it."
-        case .refused(let reason):
-            return "Portfox will not signal a \(reason)."
+            return String(localized: "\(name) stopped. \(pids.count) child processes ignored the stop signal: PID \(list).")
+        case .notPermitted: return String(localized: "\(name) belongs to another user, so Portfox cannot stop it.")
+        case .refused(let reason): return String(localized: "Portfox will not signal a \(reason).")
         }
     }
 
@@ -563,7 +560,7 @@ final class AppState {
         let footprint = measure(service, tree: tree)
         var problem: String?
         if case .refused(let reason) = await controller.forceStop(service, tree: tree) {
-            problem = "Portfox will not signal a \(reason)."
+            problem = String(localized: "Portfox will not signal a \(reason).")
         } else {
             Telemetry.send(.serviceForceStopped(service))
         }

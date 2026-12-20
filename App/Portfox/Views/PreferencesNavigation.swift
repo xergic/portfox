@@ -12,13 +12,13 @@ enum PreferencesCategory: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .general: "General"
-        case .appearance: "Appearance"
-        case .discovery: "Discovery"
-        case .filtering: "Filtering"
-        case .warnings: "Warnings"
-        case .applications: "Applications"
-        case .agents: "Agents"
+        case .general: String(localized: "General", comment: "Settings tab title for general preferences")
+        case .appearance: String(localized: "Appearance", comment: "Settings tab title for appearance preferences")
+        case .discovery: String(localized: "Discovery", comment: "Settings tab title for service discovery and refresh preferences")
+        case .filtering: String(localized: "Filtering", comment: "Settings tab title for service filtering preferences")
+        case .warnings: String(localized: "Warnings", comment: "Settings tab title for memory and idle alert preferences")
+        case .applications: String(localized: "Applications", comment: "Settings tab title for external editor and terminal preferences")
+        case .agents: String(localized: "Agents", comment: "Settings tab title for AI agent CLI, skill, and MCP integrations")
         }
     }
 

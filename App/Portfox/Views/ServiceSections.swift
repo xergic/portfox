@@ -65,10 +65,10 @@ struct ServiceSections: View {
     }
 
     @ViewBuilder
-    private func section(_ title: String, _ services: [RunningService]) -> some View {
+    private func section(_ title: LocalizedStringKey, _ services: [RunningService]) -> some View {
         if !services.isEmpty {
             VStack(alignment: .leading, spacing: 2) {
-                SectionHeader(title: title, trailing: services.count == 1 ? "1 service" : "\(services.count) services")
+                SectionHeader(title: title, trailing: "\(services.count) services")
                 RowList(services) { serviceRow($0) }
             }
         }

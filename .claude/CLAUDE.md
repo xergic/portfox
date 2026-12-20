@@ -29,6 +29,7 @@ make scan     # run the pipeline headless (./.build/debug/portfox-scan)
 make lint     # SwiftLint, must stay clean
 make gen      # regenerate Portfox.xcodeproj from project.yml
 make snapshot # render popover, dashboard, preferences and about to snapshots/
+make strings  # sync new UI strings into the string catalog
 make archive  # arm64 ad hoc signed Release app and DMG into dist/
 ```
 
@@ -395,6 +396,26 @@ a folder of checkouts, not a project.
 buffer as argv, and only when it is a `.localhost` host. `browserURL` uses it.
 `localURL` never does, because the HTTP probe must stay on loopback. macOS withholds
 a platform binary's environment, so `/usr/bin/python3` never shows as Localfox.
+
+## Localization
+
+The app ships in English, Czech, German, Spanish and French and follows the system
+language. `App/Portfox/Resources/Localizable.xcstrings` holds every string, the kit's
+included. After a UI string changes, run `make strings` and translate the new keys in
+all four languages. `LocalizationGuardTests` fails on a missing one, a lost placeholder
+or a missing plural form.
+
+**Kit strings use `String(localized:)` with no bundle.** It resolves against
+`Bundle.main`, which is the app. The CLI in `Contents/Helpers` and `portfox-scan` have
+no catalog there, so their output stays English. Never use `Bundle.module`.
+
+**A plain `String` parameter is not extracted.** Make it `LocalizedStringKey`, or wrap
+the literal. Never build a sentence from fragments, and never use a localized string as
+an identifier. Pass ports as `String(port)`, or a locale groups the digits.
+
+**Address and terms:** Czech vy, German du, Spanish tú, French vous. Buttons are
+infinitives. Reuse the wording already in the catalog and keep Localfox's the same.
+Check a layout with `--snapshot out.png --demo -AppleLanguages "(de)"`.
 
 ## Appearance
 

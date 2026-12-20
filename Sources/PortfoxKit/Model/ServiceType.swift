@@ -177,8 +177,8 @@ public enum ServiceType: String, CaseIterable, Codable, Sendable {
         case .ollama: "Ollama"
         case .pocketbase: "PocketBase"
         case .prismaStudio: "Prisma Studio"
-        case .claudeCodePlugin: "Claude Code plugin"
-        case .unknown: "Local Process"
+        case .claudeCodePlugin: String(localized: "Claude Code plugin", comment: "Generic service name for a Claude Code plugin daemon")
+        case .unknown: String(localized: "Local Process", comment: "Fallback service name when the listening process type is unknown")
         }
     }
 

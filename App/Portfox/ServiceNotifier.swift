@@ -68,8 +68,12 @@ final class ServiceNotifier {
     fileprivate nonisolated static let urlInfoKey = "url"
     fileprivate nonisolated static let identityInfoKey = "identity"
 
-    private static let deniedMessage = "macOS is not delivering notifications from Portfox. "
-        + "Turn them on in System Settings › Notifications."
+    private static var deniedMessage: String {
+        String(
+            localized: "macOS is not delivering notifications from Portfox. Turn them on in System Settings › Notifications.",
+            comment: "Error message shown in Settings when macOS notification permission is denied"
+        )
+    }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -98,8 +102,15 @@ final class ServiceNotifier {
         self.delegate = delegate
         let center = UNUserNotificationCenter.current()
         center.delegate = delegate
-        let startAgain = UNNotificationAction(identifier: Self.startAgainAction, title: "Start Again")
-        let stop = UNNotificationAction(identifier: Self.stopAction, title: "Stop", options: .destructive)
+        let startAgain = UNNotificationAction(
+            identifier: Self.startAgainAction,
+            title: String(localized: "Start Again", comment: "Notification action button to relaunch a watched service that stopped")
+        )
+        let stop = UNNotificationAction(
+            identifier: Self.stopAction,
+            title: String(localized: "Stop", comment: "Notification action button to stop an idle dev server"),
+            options: .destructive
+        )
         center.setNotificationCategories([
             UNNotificationCategory(identifier: Self.departureCategory, actions: [startAgain], intentIdentifiers: []),
             UNNotificationCategory(identifier: Self.idleCategory, actions: [stop], intentIdentifiers: [])
@@ -134,8 +145,11 @@ final class ServiceNotifier {
     /// Start Again and a watched server stopping is rare.
     func postDeparture(of service: RunningService, offersStartAgain: Bool) {
         let content = UNMutableNotificationContent()
-        content.title = "\(service.displayName) stopped"
-        content.body = ["Port \(service.port)", service.project?.name ?? service.subtitle]
+        content.title = String(
+            localized: "\(service.displayName) stopped",
+            comment: "Notification title when a watched service stops; placeholder is the service name"
+        )
+        content.body = [service.portLabel, service.project?.name ?? service.subtitle]
             .compactMap { $0 }
             .joined(separator: " · ")
         content.threadIdentifier = Self.departureThreadIdentifier
@@ -150,8 +164,11 @@ final class ServiceNotifier {
     /// Clicking it opens the server, which is what the user was waiting to do.
     func postStarted(_ service: RunningService) {
         let content = UNMutableNotificationContent()
-        content.title = "\(service.project?.name ?? service.displayName) is up"
-        content.body = [service.displayName, "Port \(service.port)"].joined(separator: " · ")
+        content.title = String(
+            localized: "\(service.project?.name ?? service.displayName) is up",
+            comment: "Notification title when a waited-on service starts listening; placeholder is the project or service name"
+        )
+        content.body = [service.displayName, service.portLabel].joined(separator: " · ")
         content.threadIdentifier = Self.startThreadIdentifier
         if let url = service.browserURL {
             content.userInfo = [Self.urlInfoKey: url.absoluteString]
@@ -161,8 +178,14 @@ final class ServiceNotifier {
 
     func postGaveUp(waitingFor label: String, afterMinutes minutes: Int) {
         let content = UNMutableNotificationContent()
-        content.title = "Stopped waiting for \(label)"
-        content.body = "Nothing came up within \(minutes) minutes."
+        content.title = String(
+            localized: "Stopped waiting for \(label)",
+            comment: "Notification title when a start-wait times out; placeholder is what the user was waiting for"
+        )
+        content.body = String(
+            localized: "Nothing came up within \(minutes) minutes.",
+            comment: "Notification body when a start-wait times out; placeholder is the number of minutes"
+        )
         content.threadIdentifier = Self.startThreadIdentifier
         add(content)
     }
@@ -180,8 +203,27 @@ final class ServiceNotifier {
     /// Stop is a button on the banner and nothing happens if it is ignored.
     func postIdle(_ service: RunningService, limitMinutes: Int) {
         let content = UNMutableNotificationContent()
-        content.title = "\(service.displayName) has been idle for \(IdleWatch.duration(minutes: limitMinutes))"
-        content.body = [service.origin.map { "Started by \($0.label)" }, service.project?.name, "Port \(service.port)"]
+        content.title = String(
+            localized: "\(service.displayName) has been idle for \(IdleWatch.duration(minutes: limitMinutes))",
+            comment: "Notification title for an idle agent server; placeholders are service name and compact duration such as 30m or 2h"
+        )
+        let startedBy: String? = service.origin.map { origin in
+            switch origin {
+            case .agent(let agent):
+                String(
+                    localized: "Started by \(agent.displayName)",
+                    comment: "Tooltip or notification text naming the coding agent that started a service"
+                )
+            case .agentEnded(let agent):
+                String(
+                    localized: "Started by \(agent.displayName) · ended",
+                    comment: "Notification text naming the coding agent that started a service whose session has ended"
+                )
+            case .orphaned:
+                origin.label
+            }
+        }
+        content.body = [startedBy, service.project?.name, service.portLabel]
             .compactMap { $0 }
             .joined(separator: " · ")
         content.threadIdentifier = Self.idleThreadIdentifier
@@ -261,5 +303,14 @@ final class ServiceNotifier {
             let url = (info[ServiceNotifier.urlInfoKey] as? String).flatMap(URL.init(string:))
             onResponse(response.actionIdentifier, key, url, info[ServiceNotifier.identityInfoKey] as? String)
         }
+    }
+}
+
+extension RunningService {
+    var portLabel: String {
+        String(
+            localized: "Port \(String(port))",
+            comment: "Port number label in a notification body; placeholder is the port number"
+        )
     }
 }

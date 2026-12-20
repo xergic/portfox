@@ -161,7 +161,13 @@ struct MenuView: View {
             frameSize: Theme.Metrics.headerButtonSize,
             filled: true
         ) {
-            state.toggleWait(for: .nextAgentServer, label: "an agent's server")
+            state.toggleWait(
+                for: .nextAgentServer,
+                label: String(
+                    localized: "an agent's server",
+                    comment: "Noun phrase completing 'Stopped waiting for <label>' when waiting for the next agent server times out"
+                )
+            )
         }
     }
 
@@ -172,8 +178,14 @@ struct MenuView: View {
                 .foregroundStyle(Theme.secondaryText)
             if let port = queriedPort {
                 let isWaiting = state.isWaiting(for: .port(port))
-                Button(isWaiting ? "Waiting for :\(port), Stop Waiting" : "Notify When :\(port) Is Up") {
-                    state.toggleWait(for: .port(port), label: "port \(port)")
+                Button(isWaiting ? "Waiting for :\(String(port)), Stop Waiting" : "Notify When :\(String(port)) Is Up") {
+                    state.toggleWait(
+                        for: .port(port),
+                        label: String(
+                            localized: "port \(String(port))",
+                            comment: "Completes 'Stopped waiting for <label>'; placeholder is the port number"
+                        )
+                    )
                 }
                 .controlSize(.small)
             } else {
@@ -245,7 +257,7 @@ struct MenuView: View {
     private var moreActions: some View {
         let targets = state.stoppableServices
         return Menu {
-            Button("About Portfox  " + AppInfo.versionLabel) {
+            Button("About Portfox  \(AppInfo.versionLabel)") {
                 state.presentedSheet = .about
                 WindowPresenter.showDashboard()
             }
@@ -274,7 +286,7 @@ struct MenuView: View {
 }
 
 private struct FooterButton: View {
-    let title: String
+    let title: LocalizedStringKey
     let symbol: String
     var tint: Color = Theme.secondaryText
     let action: () -> Void

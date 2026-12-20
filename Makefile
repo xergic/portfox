@@ -51,6 +51,9 @@ snapshot: app ## Render popover, dashboard, preferences, ignored and about snaps
 	@$(DERIVED)/Build/Products/$(CONFIG)/Portfox.app/Contents/MacOS/Portfox --snapshot snapshots/popover-compact-light.png --demo --light -compactRows YES
 	@$(DERIVED)/Build/Products/$(CONFIG)/Portfox.app/Contents/MacOS/Portfox --snapshot snapshots/popover-compact-project.png --demo -compactRows YES -cellLayout projectFirst
 
+strings: gen ## Sync the string catalog with the source
+	@Tools/sync-strings.sh
+
 archive: ## Build an arm64 ad hoc signed Release app and DMG into dist/
 	@Tools/archive.sh $(VERSION)
 
@@ -60,4 +63,4 @@ lint: ## Run SwiftLint
 clean: ## Remove build artefacts
 	rm -rf .build $(DERIVED) $(PROJECT) snapshots dist
 
-.PHONY: help gen build test scan raw app run snapshot archive lint clean
+.PHONY: help gen build test scan raw app run snapshot strings archive lint clean

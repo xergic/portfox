@@ -24,13 +24,25 @@ extension HTTPProbeError: LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .notLoopback:
-            return "Portfox only inspects local services. Use a loopback URL such as http://localhost or http://127.0.0.1."
+            return String(
+                localized: "Portfox only inspects local services. Use a loopback URL such as http://localhost or http://127.0.0.1.",
+                comment: "Error when HTTP inspection is attempted on a non-loopback host"
+            )
         case .notHTTP:
-            return "The URL scheme must be http or https."
+            return String(
+                localized: "The URL scheme must be http or https.",
+                comment: "Error when HTTP inspection is attempted on a non-HTTP URL"
+            )
         case .timedOut:
-            return "The request timed out. The service may be slow to respond or not accepting connections on this port."
+            return String(
+                localized: "The request timed out. The service may be slow to respond or not accepting connections on this port.",
+                comment: "Error when an HTTP inspection request times out"
+            )
         case .transport(let message):
-            return "The request failed: \(message)"
+            return String(
+                localized: "The request failed: \(message)",
+                comment: "Error when an HTTP inspection request fails; placeholder is the underlying error description"
+            )
         }
     }
 }
@@ -69,7 +81,10 @@ public struct HTTPProbe: Sendable {
 
             let (byteStream, response) = try await session.bytes(for: request)
             guard let httpResponse = response as? HTTPURLResponse else {
-                throw HTTPProbeError.transport("The server did not return an HTTP response.")
+                throw HTTPProbeError.transport(String(
+                    localized: "The server did not return an HTTP response.",
+                    comment: "Error when a probed port responds with non-HTTP data"
+                ))
             }
 
             let firstByte = clock.now - start

@@ -44,7 +44,10 @@ extension AppState {
             do {
                 try await ExternalApps.open(urls, with: app)
             } catch {
-                report("Could not open \(app.name). \(error.localizedDescription)")
+                report(String(
+                    localized: "Could not open \(app.name). \(error.localizedDescription)",
+                    comment: "Error banner when launching an external editor or terminal fails; placeholders are app name and system error"
+                ))
             }
         }
     }

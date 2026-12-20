@@ -2,7 +2,7 @@ import SwiftUI
 
 /// A titled group of facts in the detail pane, one step up from the surface.
 struct DetailCard<Content: View>: View {
-    let title: String
+    let title: LocalizedStringKey
     @ViewBuilder let content: () -> Content
 
     var body: some View {
@@ -32,7 +32,7 @@ struct LabeledRow: View {
         case inline
     }
 
-    let label: String
+    let label: LocalizedStringKey
     let value: String?
     var layout: Layout = .spread
     /// Monospace by default, since most values are paths, pids and numbers.

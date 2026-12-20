@@ -97,7 +97,7 @@ struct DashboardContent: View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(dashboard.scope.title(in: state.result)).font(.system(size: 15, weight: .semibold))
-                Text(count == 1 ? "1 service" : "\(count) services")
+                Text("\(count) services")
                     .font(.portCaption).foregroundStyle(Theme.secondaryText)
             }
             .lineLimit(1)

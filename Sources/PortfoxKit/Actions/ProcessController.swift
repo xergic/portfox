@@ -82,7 +82,12 @@ public struct ProcessController: Sendable {
     public func stop(_ leftover: LeftoverProcess, listeners: Set<pid_t>) async -> Outcome {
         let tree = ProcessTree(processes: inspector.processSkeleton())
         let subtree = [leftover.root.pid] + tree.descendants(of: leftover.root.pid).map(\.pid)
-        if subtree.contains(where: listeners.contains) { return .refused(reason: "process that now listens on a port") }
+        if subtree.contains(where: listeners.contains) {
+            return .refused(reason: String(
+                localized: "process that now listens on a port",
+                comment: "Noun phrase completing 'Portfox will not signal a <reason>.'"
+            ))
+        }
         return await terminate(leftover.root, tree: tree)
     }
 
@@ -123,7 +128,12 @@ public struct ProcessController: Sendable {
 
     // MARK: - Safety
 
-    static let containerRefusal = Outcome.refused(reason: "a container's shared port forwarder")
+    static var containerRefusal: Outcome {
+        .refused(reason: String(
+            localized: "a container's shared port forwarder",
+            comment: "Noun phrase completing 'Portfox will not signal a <reason>.'"
+        ))
+    }
 
     /// The process to signal, or nil when there is none that may be signalled.
     ///
@@ -158,11 +168,24 @@ public struct ProcessController: Sendable {
     /// is safe to signal, which reads oddly but keeps the call sites to a single
     /// comparison.
     func safetyCheck(_ process: ProcessSnapshot) -> Outcome {
-        guard process.pid > 1 else { return .refused(reason: "system process") }
-        guard process.pid != getpid() else { return .refused(reason: "Portfox itself") }
+        guard process.pid > 1 else {
+            return .refused(reason: String(
+                localized: "system process",
+                comment: "Noun phrase completing 'Portfox will not signal a <reason>.'"
+            ))
+        }
+        guard process.pid != getpid() else {
+            return .refused(reason: String(
+                localized: "Portfox itself",
+                comment: "Noun phrase completing 'Portfox will not signal a <reason>.'"
+            ))
+        }
         guard process.uid == getuid() else { return .notPermitted }
         guard ProcessRole.of(process) != .boundary else {
-            return .refused(reason: "shell or terminal session")
+            return .refused(reason: String(
+                localized: "shell or terminal session",
+                comment: "Noun phrase completing 'Portfox will not signal a <reason>.'"
+            ))
         }
         return .exited
     }
