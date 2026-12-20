@@ -59,8 +59,9 @@ public struct ProcessInspector: Sendable {
 
     public func snapshot(pid: pid_t) -> ProcessSnapshot? {
         guard let bsd = bsdInfo(pid: pid) else { return nil }
-        let raw = procArgs(pid: pid)
-        let parsed = raw.map(Self.split)
+        let parsed = procArgs(pid: pid).map(Self.split)
+        let environment = parsed.map { Self.environment(after: $0.rest) } ?? []
+        let domain = Self.localfoxDomain(in: environment)
         return ProcessSnapshot(
             pid: pid,
             parentPID: pid_t(bsd.pbi_ppid),
@@ -70,8 +71,9 @@ public struct ProcessInspector: Sendable {
             executablePath: executablePath(pid: pid),
             arguments: parsed?.arguments ?? [],
             workingDirectory: workingDirectory(pid: pid),
-            localfoxDomain: raw.flatMap { Self.localfoxDomain(in: $0) },
-            agentSession: parsed.flatMap { AgentSessionMarker(environment: Self.environment(after: $0.rest)) }
+            localfoxDomain: domain,
+            // Localfox can pass on an unrelated agent session from its cached login shell.
+            agentSession: domain == nil ? AgentSessionMarker(environment: environment) : nil
         )
     }
 
@@ -206,12 +208,11 @@ public struct ProcessInspector: Sendable {
     /// `LOCALFOX_HOST` from the environment block, when it names a `.localhost`
     /// host. Any process can set any variable, so a value that is not one never
     /// becomes a URL Portfox would open.
-    static func localfoxDomain(in buffer: [UInt8]) -> String? {
-        let key = Array("LOCALFOX_HOST=".utf8)
-        let entries = buffer.split(separator: 0, omittingEmptySubsequences: true)
-        guard let entry = entries.last(where: { $0.starts(with: key) }) else { return nil }
+    static func localfoxDomain(in environment: [String]) -> String? {
+        let key = "LOCALFOX_HOST="
+        guard let entry = environment.last(where: { $0.hasPrefix(key) }) else { return nil }
 
-        let value = String(decoding: entry.dropFirst(key.count), as: UTF8.self).lowercased()
+        let value = entry.dropFirst(key.count).lowercased()
         let labels = value.split(separator: ".", omittingEmptySubsequences: false)
         let isHost = labels.count >= 2 && labels.last == "localhost" && labels.allSatisfy { label in
             !label.isEmpty && label.count <= 63 && label.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }

@@ -83,19 +83,27 @@ struct ProcessInspectorTests {
     @Test("the Localfox domain is read from the environment block")
     func localfoxDomainIsRead() {
         let buffer = procArgs(["node", "PATH=/usr/bin", "LOCALFOX_HOST=Wishfox.localhost"])
-        #expect(ProcessInspector.localfoxDomain(in: buffer) == "wishfox.localhost")
+        #expect(ProcessInspector.localfoxDomain(in: ProcessInspector.environment(in: buffer)) == "wishfox.localhost")
+    }
+
+    @Test("a command argument cannot mark a service as Localfox")
+    func ignoresLocalfoxArgument() {
+        let buffer = procArgs(["LOCALFOX_HOST=shop.localhost", "CODEX_THREAD_ID=current"])
+        let environment = ProcessInspector.environment(in: buffer)
+        #expect(ProcessInspector.localfoxDomain(in: environment) == nil)
+        #expect(AgentSessionMarker(environment: environment)?.kind == .codex)
     }
 
     @Test("a LOCALFOX_HOST that is not a .localhost host is ignored")
     func foreignDomainIsIgnored() {
-        #expect(ProcessInspector.localfoxDomain(in: procArgs(["node", "LOCALFOX_HOST=evil.com"])) == nil)
-        #expect(ProcessInspector.localfoxDomain(in: procArgs(["node", "LOCALFOX_HOST=a/b.localhost"])) == nil)
-        #expect(ProcessInspector.localfoxDomain(in: procArgs(["node"])) == nil)
+        #expect(ProcessInspector.localfoxDomain(in: ["LOCALFOX_HOST=evil.com"]) == nil)
+        #expect(ProcessInspector.localfoxDomain(in: ["LOCALFOX_HOST=a/b.localhost"]) == nil)
+        #expect(ProcessInspector.localfoxDomain(in: []) == nil)
     }
 
     /// Even a copy of /bin/sleep can hide its environment on macOS. Build a
     /// regular user executable and wait for its ready byte instead of a timer.
-    @Test("a live child's Localfox domain reaches its snapshot")
+    @Test("a Localfox child is not attributed to an inherited Codex session")
     func liveChildCarriesLocalfoxDomain() throws {
         let tree = TempTree()
         defer { tree.cleanUp() }
@@ -112,11 +120,17 @@ struct ProcessInspectorTests {
         let ready = Pipe()
         child.standardOutput = ready
         child.executableURL = binary
-        child.environment = ["LOCALFOX_HOST": "shop.localhost"]
+        child.environment = ["LOCALFOX_HOST": "shop.localhost", "CODEX_THREAD_ID": "old-session"]
         try child.run()
         defer { child.terminate() }
         try #require(ready.fileHandleForReading.read(upToCount: 1) == Data("!".utf8))
 
-        #expect(inspector.snapshot(pid: child.processIdentifier)?.localfoxDomain == "shop.localhost")
+        let listener = try #require(inspector.snapshot(pid: child.processIdentifier))
+        #expect(listener.localfoxDomain == "shop.localhost")
+        let origin = Lineage.origin(
+            isOrphaned: false, isUserManaged: true, launcher: nil,
+            marker: listener.agentSession, liveness: { _ in false }
+        )
+        #expect(origin == nil)
     }
 }
