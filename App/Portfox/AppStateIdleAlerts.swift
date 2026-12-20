@@ -38,7 +38,7 @@ extension AppState {
         guard notifier.isAuthorized else { return }
         for id in reached {
             guard let server = servers.first(where: { $0.id == id }) else { continue }
-            notifier.postIdle(server)
+            notifier.postIdle(server, limitMinutes: idleAlerts.limitMinutes)
         }
     }
 

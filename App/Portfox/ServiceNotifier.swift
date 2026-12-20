@@ -178,9 +178,9 @@ final class ServiceNotifier {
 
     /// Asks rather than acts. Portfox never stops a server on its own, so the
     /// Stop is a button on the banner and nothing happens if it is ignored.
-    func postIdle(_ service: RunningService) {
+    func postIdle(_ service: RunningService, limitMinutes: Int) {
         let content = UNMutableNotificationContent()
-        content.title = "\(service.displayName) has been idle for an hour"
+        content.title = "\(service.displayName) has been idle for \(IdleWatch.duration(minutes: limitMinutes))"
         content.body = [service.origin.map { "Started by \($0.label)" }, service.project?.name, "Port \(service.port)"]
             .compactMap { $0 }
             .joined(separator: " · ")
