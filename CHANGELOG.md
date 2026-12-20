@@ -2,6 +2,18 @@
 
 Notable changes to Portfox. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.1.0] - 2026-12-20
+
+### Added
+
+- Portfox now speaks Czech, French, German and Spanish. It follows your macOS language. To use another one just for Portfox, open System Settings > General > Language & Region > Applications.
+
+### Fixed
+
+- The idle server notification shows the limit you picked, such as 30m or 2h, instead of always saying an hour.
+- A server started by Localfox is no longer marked as left over from an unrelated agent session.
+- Hovering over a project in the menu shows its buttons without a background box behind them.
+
 ## [2.0.0] - 2026-12-20
 
 ### Added
