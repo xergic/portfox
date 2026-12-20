@@ -19,7 +19,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/popover-dark.png">
-    <img src="docs/images/popover-light.png" width="404" alt="The Portfox menu bar popover, listing dev servers grouped by project, each marked with the logo of the coding agent that started it, one whose Antigravity session ended, and the databases running beside them, each with its port">
+    <img src="docs/images/popover-light.png" width="385" alt="The Portfox menu bar popover, listing dev servers grouped by project, each marked with the logo of the coding agent that started it, one whose Antigravity session ended, and the databases running beside them, each with its port">
   </picture>
 </p>
 
@@ -124,9 +124,11 @@ Every stage takes and returns plain value types, and no stage imports SwiftUI. `
 
 ## The dashboard
 
-The popover footer opens a dashboard window.
+Open **Dashboard** from the menu bar popover. While the dashboard is open, Portfox appears in the Dock and ⌘Tab. Closing it leaves Portfox running in the menu bar.
 
-A searchable, filterable service list sits on the left. The right pane shows everything known about the selected service: process metadata (PID, executable, working directory, resident memory), an HTTP inspection panel, and the process ancestry with its child workers, one row per process, each labelled by its role:
+Choose a project or filter in the sidebar. Click a column heading to sort, press ⌘F to search, or select a service and press ⌘K for its actions. Press `⌥⌘I` to hide or show the inspector. The dashboard remembers this choice. Press `⌘,` to open Preferences.
+
+The inspector below the table shows process metadata (PID, executable, working directory, resident memory), an HTTP inspection panel, and the process ancestry with its child workers, one row per process, each labelled by its role:
 
 - Parent Shell for a boundary process (a shell, terminal or supervisor), never walked through or signalled.
 - Runner for a wrapper such as `pnpm` or `nodemon`.
@@ -172,7 +174,7 @@ A server [Localfox](https://github.com/xergic/localfox) started carries `LOCALFO
 
 ## Settings
 
-Settings live in a sheet inside the dashboard, replacing the old Settings window. The dashboard's toolbar opens it, and so does the popover footer, which opens the window and the sheet together.
+Open Preferences from the dashboard sidebar or the popover footer. The category toolbar switches between settings groups. Changes take effect immediately.
 
 - **Automatic refresh loop**: poll listening TCP sockets while a window is open. Off stops the timer entirely. With every window closed the loop drops to one scan a minute, which is only there to keep the menu bar count current.
 - **Polling interval**: 1s, 2s or 5s, used while a window is open. Disabled while automatic refresh is off.
@@ -183,9 +185,9 @@ Settings live in a sheet inside the dashboard, replacing the old Settings window
 - **Show CPU usage**: percent of one core, listener and workers together, as Activity Monitor counts it. It is measured between two scans, so it stays blank with the refresh loop off.
 - **Show all listeners**: include background system ports such as CUPS or mDNSResponder.
 - **Show agent leftovers**: list processes a coding agent left running that hold no port. Off by default. See [Agent leftovers](#agent-leftovers).
-- **Hide infrastructure and daemons**: leave out databases, daemons and anything without a project, and drop them from the counts. Hides the whole *Infrastructure & Daemons* section and the dashboard's DB chip along with it. Like ignoring, it is a preference of the app, so `portfox-scan` still lists them.
+- **Hide infrastructure and daemons**: leave out databases, daemons and anything without a project, and drop them from the counts. Hides the whole *Infrastructure & Daemons* section and the Infrastructure sidebar item along with it. Like ignoring, it is a preference of the app, so `portfox-scan` still lists them.
 - **Group related services by project**: fold sibling repositories under their shared parent directory.
-- **Ignored services**: the list of services you have hidden, each with a remove button. Right-click any service and choose *Ignore Service* to add one. Ignored services leave the popover, the dashboard, the menu bar count and the memory total. An ignored service that is running can also be un-ignored from the *Ignored* chip in the dashboard sidebar.
+- **Ignored services**: the list of services you have hidden, each with a remove button. Right-click any service and choose *Ignore Service* to add one. Ignored services leave the popover, the dashboard, the menu bar count and the memory total. An ignored service that is running can also be un-ignored from *Ignored* in the dashboard sidebar.
 - **Warn about memory use**: one banner when a dev server passes a limit (2, 4 or 8 GB), or all of them together pass one (8 to 24 GB). A server counts its workers. On by default, but it never asks for notification permission by itself, so it posts only once banners are allowed. It keeps measuring with every window closed, once a minute, so it needs the automatic refresh loop.
 - **Warn about idle agent servers**: one banner with a Stop button when a server a coding agent started has been idle for an hour, or 30 minutes to 8 hours if you pick another limit. Idle means under 1% CPU, workers included, and no new connection to its port. Sleep does not count. Portfox never stops it on its own. Same notification rules as the memory warning. Once a server is idle for half the limit, its row shows how long, such as "Idle 45m". That label needs no notification permission.
 - **Editor** and **Terminal**: which app *Open in…* uses. Only apps installed on this Mac are listed. The editor opens the repository, the terminal opens the directory the service actually runs in.
@@ -220,10 +222,7 @@ Warp were tested doing so. For any other terminal the menu offers *Stop and Copy
 Command* instead, which stops the service and leaves the command on the
 pasteboard.
 
-**Stop All** sits in the popover footer once two or more services are listed. It
-arms on the first press and fires on the second, because a `MenuBarExtra` popover
-closes the moment focus leaves it and a modal confirmation would arrive after the
-list it was asking about had gone.
+When two or more services can be stopped, open **… → Stop All…** in the popover footer. Confirm the number of services in the submenu.
 
 After any stop, the summary line says roughly how much memory came back, such as
 "~850 MB freed", for a few seconds. It counts only processes that really exited,
@@ -299,7 +298,7 @@ Add `--light` for the light appearance, and `--demo` to render a fixed set of ma
 
 Preferences needs its own flag rather than sharing the dashboard's, because it is a sheet, and a sheet is a separate window that never renders inside its parent.
 
-`ImageRenderer` lays out in a single pass and never draws scroll content, so every snapshot renders without its scroll container: the popover's list, the dashboard's panes, and the preferences sheet all carry the same `scrolls` escape hatch. That is also why the popover measures its own list height rather than letting the `ScrollView` size itself: inside a `MenuBarExtra` window a `ScrollView` has no intrinsic height and collapses to nothing. A `TextField` is NSTextField-backed and renders as a placeholder block under `ImageRenderer`, so the dashboard's search box draws its contents as flat text in snapshots instead.
+Snapshots expand scrollable content. Preferences use an offscreen AppKit window so the native controls render. Add `--preferences-category appearance` to `--snapshot-prefs` to choose a category.
 
 ## Privacy
 

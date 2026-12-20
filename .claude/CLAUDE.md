@@ -6,10 +6,14 @@ Project instructions for Portfox. Read `README.md` for the user-facing descripti
 
 A macOS 15+ menu bar app that lists local TCP listeners, identifies which dev
 service each one is, resolves its project, and can stop it. Swift 6, SwiftUI,
-strict concurrency. The app target has four dependencies and the kit none:
-TelemetryDeck, KeyboardShortcuts for the global hotkey, MenuBarExtraAccess,
-because on macOS 27 the `MenuBarExtra` status button has no target and nothing
-else can open the popover from code, and Sparkle for updates.
+strict concurrency. The app target uses TelemetryDeck, KeyboardShortcuts for
+the global shortcut and Sparkle for updates.
+
+`WindowPresenter` owns the `NSStatusItem` and transient `NSPopover`. Install it
+after launch and pass the scene's `openWindow` action. The dashboard starts
+suppressed. Opening it switches to regular activation, restoring it if minimized.
+Keep observing close on the same window, since SwiftUI can reuse it on reopen.
+Closing returns the app to menu bar only. About and Preferences are dashboard sheets.
 
 **Agent integrations** live in `AgentPreferences` and the kit's `Integrations/`.
 Only the bundled CLI links the Swift MCP SDK. Keep management tools behind
@@ -394,10 +398,17 @@ a platform binary's environment, so `/usr/bin/python3` never shows as Localfox.
 
 ## Appearance
 
-`Theme` carries two literal palettes. Every colour token is a dynamic `NSColor`
-bridged into `Color`, so it resolves against the `\.colorScheme` of whatever
-surface draws it. That is what lets one palette switch reach ~200 unchanged
-`Theme.background` call sites.
+`Theme` uses semantic system colours for controls, text and surfaces, with
+custom tints for status and process roles. Leave `AccentColor.colorset` empty
+so the app follows the system accent.
+
+The sidebar uses the unemphasized system selection. Reserve the solid accent
+for the selected service. The dashboard remembers the inspector toggle in
+`dashboard.showsInspector`. Pass `-dashboard.showsInspector NO` to capture
+the table on its own.
+
+Preferences snapshots use an offscreen `NSHostingView` for native controls.
+Pass `--snapshot-prefs out.png --preferences-category appearance` to capture a tab.
 
 **A dynamic `NSColor` resolves under `ImageRenderer` too**, against the
 environment's `colorScheme`, and `.opacity()` on one stays dynamic. Both were
@@ -445,10 +456,7 @@ Name" brings back the words, and Orphaned is a word in both styles. A new
 `AgentKind` fails `CatalogueGuardTests` until it has a mark. The version beside
 the folder gives way only to a badge with words in it.
 
-**Text on an accent fill uses `onAccent`, never `background`.** Standing in
-`background` for it worked only while there was one appearance. `accent` is the
-brand fill; `accentText` is the accent as a glyph, darkened in light because the
-brand colour scores about 2:1 on white.
+Use `onAccent` on solid selections and `accentText` for accent glyphs.
 
 ## Snapshots
 
@@ -466,7 +474,7 @@ draws Bun's white mark on white.
 surface, because that starts a scan which would replace the fixture. The README
 images in `docs/images/` are copied from `snapshots/popover-demo*.png`.
 
-The popover measures its own list height. Inside a `MenuBarExtra` window a
+The popover measures its own list height. Inside an `NSPopover` a
 `ScrollView` has no intrinsic height and collapses to nothing.
 
 ## Releases
