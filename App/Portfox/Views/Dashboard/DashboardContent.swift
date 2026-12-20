@@ -1,115 +1,133 @@
 import PortfoxKit
 import SwiftUI
 
-/// Everything the dashboard draws. Deliberately free of `NavigationSplitView`,
-/// `List`, `.toolbar` and `.searchable`, all of which need a hosting window and
-/// render blank under `ImageRenderer`.
 struct DashboardContent: View {
     @Environment(AppState.self) private var state
     @Bindable var dashboard: DashboardState
-
-    /// `ImageRenderer` lays out in a single pass and never draws scroll content.
     var scrolls = true
     var forcesHover = false
+    @AppStorage("dashboard.showsInspector") private var showsInspector = true
+    @State private var searchFocusRequest = 0
+    @FocusState private var tableFocused: Bool
+    @State private var showingActions = false
+    @State private var paneHeight = Theme.Metrics.dashboardHeight
 
     var body: some View {
-        VStack(spacing: 0) {
-            topBar
-            Divider().overlay(Theme.separator)
-
-            HStack(spacing: 0) {
-                ServiceListPane(result: source, dashboard: dashboard, scrolls: scrolls, forcesHover: forcesHover)
-                    .frame(width: Theme.Metrics.sidebarWidth)
-                    .background(Theme.sidebarBackground)
-                Divider().overlay(Theme.separator)
-                detail
+        let rows = dashboard.rows(in: state)
+        let selected = dashboard.selection(among: rows)
+        HStack(spacing: 0) {
+            ServiceListPane(dashboard: dashboard, scrolls: scrolls)
+                .frame(width: Theme.Metrics.sidebarWidth)
+            Divider()
+            VStack(spacing: 0) {
+                toolbar(rows.count, selected: selected)
+                Divider()
+                if let error = state.lastError { ErrorBanner(message: error) }
+                let table = ServiceTable(
+                    dashboard: dashboard, rows: rows, selectedID: selected?.id,
+                    scrolls: scrolls, forcesHover: forcesHover,
+                    maximumHeight: showsInspector && selected != nil ? max(130, paneHeight * 0.42) : nil,
+                    focusTable: { tableFocused = true }
+                )
+                if scrolls {
+                    table
+                        .focusable()
+                        .focusEffectDisabled()
+                        .focused($tableFocused)
+                        .defaultFocus($tableFocused, true)
+                        .onKeyPress(phases: .down) { press in
+                            guard !showingActions, press.key == .delete, press.modifiers.contains(.command),
+                                  let selected, selected.id == dashboard.selectedServiceID,
+                                  selected.hasHostProcess, !state.isBusy(selected) else { return .ignored }
+                            Task { await state.stop(selected) }
+                            return .handled
+                        }
+                } else {
+                    table
+                }
+                if let selected, showsInspector {
+                    Divider()
+                    ServiceDetailPane(service: selected, dashboard: dashboard, scrolls: scrolls)
+                        .id(selected.id)
+                }
+                if dashboard.scope == .leftBehind { LeftBehindBanner() }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { paneHeight = $0 }
+        .background {
+            if scrolls {
+                Button("Search") { searchFocusRequest += 1 }
+                    .keyboardShortcut("f", modifiers: .command)
+                    .opacity(0)
+                    .accessibilityHidden(true)
             }
         }
-        // The chip is hidden once nothing ignored is running, so leaving the
-        // filter selected would strand the sidebar on a filter it cannot show.
-        // Watches the same condition the chip does, not the stored entry count,
-        // which stays non-empty after the last ignored service exits.
-        .onChange(of: state.hasRunningIgnoredServices) { _, hasAny in
-            if !hasAny, dashboard.filter == .ignored { dashboard.filter = .all }
+        .onKeyPress(.downArrow) { move(1, through: rows) }
+        .onKeyPress(.upArrow) { move(-1, through: rows) }
+        .onKeyPress(.return) {
+            guard !showingActions, let selected, selected.browserURL != nil else { return .ignored }
+            state.open(selected)
+            return .handled
         }
-        // Same reason, for the chip that hiding daemons removes.
-        .onChange(of: state.hidesDaemons) { _, hides in
-            if hides, dashboard.filter == .database { dashboard.filter = .all }
+        .onChange(of: state.result.groups.map(\.id)) {
+            if case .project(let id) = dashboard.scope, !state.result.groups.contains(where: { $0.id == id }) {
+                dashboard.scope = .all
+            }
         }
-    }
-
-    /// The Ignored chip renders a different result, not a different view.
-    private var source: ScanResult {
-        dashboard.filter == .ignored ? state.ignoredResult : state.result
-    }
-
-    @ViewBuilder
-    private var detail: some View {
-        if let service = dashboard.selection(in: source) {
-            ServiceDetailPane(service: service, dashboard: dashboard, scrolls: scrolls)
-        } else {
-            emptyDetail
+        .onChange(of: state.hasRunningIgnoredServices) {
+            if !state.hasRunningIgnoredServices && dashboard.scope == .ignored { dashboard.scope = .all }
+        }
+        .onChange(of: state.hidesDaemons) {
+            if state.hidesDaemons && dashboard.scope == .infrastructure { dashboard.scope = .all }
+        }
+        .onChange(of: state.showAllListeners) {
+            if !state.showAllListeners && dashboard.scope == .system { dashboard.scope = .all }
         }
     }
 
-    private var emptyDetail: some View {
-        VStack(spacing: 8) {
-            Image(systemName: "moon.zzz")
-                .font(.system(size: 28))
-                .foregroundStyle(Theme.tertiaryText)
-            Text(emptyDetailMessage)
-                .font(.system(size: 13))
-                .foregroundStyle(Theme.secondaryText)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    private func move(_ step: Int, through rows: [RunningService]) -> KeyPress.Result {
+        guard !showingActions, !rows.isEmpty else { return .ignored }
+        let index = rows.firstIndex { $0.id == dashboard.selectedServiceID } ?? 0
+        dashboard.selectedServiceID = rows[(index + step + rows.count) % rows.count].id
+        return .handled
     }
 
-    private var emptyDetailMessage: String {
-        guard source.services.isEmpty else { return "Nothing matches this filter" }
-        guard dashboard.filter != .ignored else {
-            return "No ignored service is running. Manage the full list in Preferences."
-        }
-        return state.emptyStateMessage
-    }
-
-    private var topBar: some View {
-        AppHeader {
-            HStack(spacing: 14) {
-                ViewThatFits(in: .horizontal) {
-                    ServiceSummary(result: source)
-                    SummaryCount(
-                        count: source.services.count,
-                        label: source.services.count == 1 ? "active service" : "active services",
-                        dot: Theme.accent
-                    )
-                }
-                WatchedMemoryLabel()
+    private func toolbar(_ count: Int, selected: RunningService?) -> some View {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(dashboard.scope.title(in: state.result)).font(.system(size: 15, weight: .semibold))
+                Text(count == 1 ? "1 service" : "\(count) services")
+                    .font(.portCaption).foregroundStyle(Theme.secondaryText)
+            }
+            .lineLimit(1)
+            .frame(minWidth: 105, alignment: .leading)
+            Spacer(minLength: 0)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { WatchedMemoryLabel(); FreedMemoryLabel() }
                 FreedMemoryLabel()
             }
-        } trailing: {
-            IconButton(
-                symbol: "arrow.trianglehead.2.clockwise",
-                help: "Refresh",
-                symbolSize: Theme.Metrics.headerSymbolSize,
-                frameSize: Theme.Metrics.headerButtonSize,
-                filled: true,
-                spins: state.isRefreshing
-            ) {
+            IconButton(symbol: "arrow.clockwise", help: "Refresh", symbolSize: 13, frameSize: 28, filled: true, spins: state.isRefreshing) {
                 Task { await state.refresh(.userRequested) }
             }
-
             IconButton(
-                symbol: "slider.horizontal.3",
-                help: "Preferences",
-                symbolSize: Theme.Metrics.headerSymbolSize,
-                frameSize: Theme.Metrics.headerButtonSize,
+                symbol: "rectangle.bottomthird.inset.filled",
+                tint: showsInspector ? Theme.accent : Theme.secondaryText,
+                help: showsInspector ? "Hide inspector (⌥⌘I)" : "Show inspector (⌥⌘I)",
+                symbolSize: 15,
+                frameSize: 28,
                 filled: true
-            ) {
-                state.presentedSheet = .preferences
-            }
+            ) { showsInspector.toggle() }
+            .keyboardShortcut("i", modifiers: [.command, .option])
+            ServiceActionsButton(service: selected, showingActions: $showingActions)
+            SearchField(
+                text: $dashboard.search, prompt: "Search services", isLive: scrolls,
+                focusRequest: searchFocusRequest, showsShortcut: true
+            )
+                .frame(width: 202)
         }
-        .padding(.horizontal, Theme.Metrics.contentInset)
+        .padding(.horizontal, 16)
         .frame(height: 52)
-        .background(Theme.toolbarBackground)
+        .background(Theme.card)
     }
 }

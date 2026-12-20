@@ -135,6 +135,12 @@ struct ServiceRowView: View {
         )
     }
 
+    private var inlineSubpath: String? {
+        guard service.projectIdentifiesService, effectiveLayout == .projectFirst || !state.compactRows,
+              let subpath = service.project?.subpath, !subpath.isEmpty else { return nil }
+        return subpath
+    }
+
     private var serviceLine: some View {
         HStack(spacing: 5) {
             if effectiveLayout == .projectFirst {
@@ -145,7 +151,10 @@ struct ServiceRowView: View {
                 .foregroundStyle(effectiveLayout == .projectFirst ? Theme.secondaryText : Theme.primaryText)
                 .lineLimit(1)
                 .truncationMode(.tail)
-            if state.showsVersions, let version = service.version {
+            if effectiveLayout == .serviceFirst, let subpath = inlineSubpath {
+                TrailingFact(text: subpath, fixed: false)
+            }
+            if effectiveLayout == .projectFirst || state.compactRows, state.showsVersions, let version = service.version {
                 TrailingFact(text: version, font: .portVersion)
             }
             if state.isWatched(service) {
@@ -198,6 +207,9 @@ struct ServiceRowView: View {
     private var badgeItems: some View {
         if let origin = service.origin {
             OriginBadge(origin: origin, sessionTitle: state.sessionTitle(for: service), style: state.agentBadgeStyle)
+            if !state.compactRows, state.agentBadgeStyle == .icon, let agent = origin.agent {
+                TrailingFact(text: agent.displayName)
+            }
         }
         if let idleMinutes {
             TintedBadge(text: IdleWatch.label(minutes: idleMinutes), tint: Theme.tertiaryText)
@@ -223,6 +235,10 @@ struct ServiceRowView: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .layoutPriority(1)
+            if let subpath = inlineSubpath {
+                TrailingFact(text: subpath, fixed: false)
+                    .help(subpath)
+            }
             if state.showsVersions, let version = service.project?.version {
                 TrailingFact(text: "@ \(version)", font: .portVersion, fixed: false)
             }
@@ -233,7 +249,7 @@ struct ServiceRowView: View {
     // folder in the same way it does beside the service name.
     private var folderLine: some View {
         HStack(spacing: 4) {
-            if let subtitle = service.subtitle {
+            if let subtitle = service.subtitle, subtitle != inlineSubpath {
                 Text(subtitle)
                     .font(.portDetail)
                     .foregroundStyle(Theme.secondaryText)
@@ -241,10 +257,13 @@ struct ServiceRowView: View {
                     .truncationMode(.tail)
                     .layoutPriority(1)
             }
+            if !state.compactRows, state.showsVersions, let version = service.version {
+                TrailingFact(text: version, font: .portVersion)
+            }
             // Gives way to an origin badge with words in it. Squeezed beside one,
             // the version shrank to a lone clipped "@", and the heading already
             // names the project. A bare agent mark leaves room for it.
-            if state.showsVersions, let version = service.project?.version,
+            if state.showsVersions, service.projectIdentifiesService, let version = service.project?.version,
                service.origin.map({ !OriginBadge.isWide($0, style: state.agentBadgeStyle) }) ?? true {
                 TrailingFact(text: "@ \(version)", font: .portVersion, fixed: false)
             }
@@ -315,7 +334,7 @@ struct TrailingFact: View {
     }
 }
 
-private struct ServiceContextMenu: View {
+struct ServiceContextMenu: View {
     @Environment(AppState.self) private var state
     let service: RunningService
 

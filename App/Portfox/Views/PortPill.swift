@@ -8,14 +8,9 @@ struct PortPill: View {
     var isSelected = false
 
     var body: some View {
-        HStack(spacing: 3) {
-            Text(":")
-                .foregroundStyle(isSelected ? Theme.accentText : Theme.tertiaryText)
-            // A port is an identifier, not a quantity. Locale grouping renders
-            // 3111 as "3 111".
-            Text(String(port))
-                .foregroundStyle(isSelected ? Theme.accentText : Theme.primaryText)
-        }
+        Text(String(port))
+            .foregroundStyle(isSelected ? Color.accentColor : Theme.primaryText)
+            .monospacedDigit()
         .font(.portPort)
         .lineLimit(1)
         .fixedSize()

@@ -15,9 +15,9 @@ struct PreferencesCard<Content: View>: View {
         let shape = RoundedRectangle(cornerRadius: Theme.Metrics.cardRadius, style: .continuous)
         VStack(alignment: .leading, spacing: 0, content: content)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.card)
+            .background(Theme.background)
             .clipShape(shape)
-            .overlay(shape.strokeBorder(Theme.separator, lineWidth: 1))
+            .overlay(shape.strokeBorder(Color(nsColor: .separatorColor), lineWidth: 0.5))
     }
 }
 
@@ -29,7 +29,8 @@ struct PreferencesSection<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
-                .groupLabelStyle()
+                .font(.headline)
+                .foregroundStyle(Theme.primaryText)
                 .padding(.leading, 2)
             PreferencesCard(content: content)
         }
@@ -38,20 +39,8 @@ struct PreferencesSection<Content: View>: View {
 
 struct PreferenceDivider: View {
     var body: some View {
-        Divider().overlay(Theme.separator)
+        Divider()
             .padding(.horizontal, Theme.Metrics.rowPaddingH)
-    }
-}
-
-struct PreferenceCheckbox: View {
-    @Binding var isOn: Bool
-
-    var body: some View {
-        Toggle("", isOn: $isOn)
-            .labelsHidden()
-            .toggleStyle(.checkbox)
-            .controlSize(.small)
-            .tint(Theme.accent)
     }
 }
 
@@ -66,11 +55,11 @@ struct PreferenceRow<Leading: View, Control: View>: View {
             leading()
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)
-                    .font(.system(size: 12.5, weight: .medium))
+                    .font(.body)
                     .foregroundStyle(Theme.primaryText)
                 if let subtitle {
                     Text(subtitle)
-                        .font(.portCaption)
+                        .font(.callout)
                         .foregroundStyle(Theme.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -81,7 +70,7 @@ struct PreferenceRow<Leading: View, Control: View>: View {
                 .accessibilityLabel(title)
         }
         .padding(.horizontal, Theme.Metrics.rowPaddingH)
-        .padding(.vertical, 12)
+        .padding(.vertical, 10)
     }
 }
 
@@ -128,5 +117,33 @@ struct AppMenu: View {
     /// app while Open in… launches another.
     private var currentName: String {
         ExternalApps.resolve(selection, among: apps)?.name ?? fallback
+    }
+}
+
+struct PreferenceSwitch: View {
+    @Binding var isOn: Bool
+
+    var body: some View {
+        Toggle("", isOn: $isOn)
+            .labelsHidden()
+            .toggleStyle(.switch)
+            .controlSize(.small)
+    }
+}
+
+struct SegmentedControl<Value: Hashable>: View {
+    @Binding var selection: Value
+    let options: [(value: Value, label: String)]
+    var isEnabled = true
+
+    var body: some View {
+        Picker("", selection: $selection) {
+            ForEach(options, id: \.value) { option in
+                Text(option.label).tag(option.value)
+            }
+        }
+        .labelsHidden()
+        .pickerStyle(.segmented)
+        .disabled(!isEnabled)
     }
 }

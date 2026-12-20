@@ -2,8 +2,7 @@ import PortfoxKit
 import SwiftUI
 
 /// Pinned rows, then project groups with the pinned ones first, infrastructure, agent tools and the rest,
-/// in the order `ListSections.drawingOrder` walks. Shared by the popover and
-/// the dashboard sidebar so the two lists can never disagree on what goes where.
+/// in the same order the popover uses for keyboard navigation.
 struct ServiceSections: View {
     @Environment(AppState.self) private var state
 
@@ -13,11 +12,11 @@ struct ServiceSections: View {
     /// Nil opens the service in a browser, which is what the popover wants.
     var onSelect: ((RunningService) -> Void)?
     var forcesHover = false
-    /// Off under a search or a category chip, which a leftover cannot match.
+    /// Leftovers are not part of service search.
     var showsLeftovers = true
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 6) {
             if let error = state.lastError {
                 ErrorBanner(message: error)
             }
@@ -30,7 +29,7 @@ struct ServiceSections: View {
                 projectSection(group)
             }
 
-            section("Infrastructure & daemons", sections.rest.standalone)
+            section("Infrastructure", sections.rest.standalone)
             section("Agent tools", sections.rest.agentTools)
             section("Other listeners", sections.rest.ungrouped)
             if showsLeftovers {

@@ -9,10 +9,11 @@ struct ProcessTreeCard: View {
 
     var body: some View {
         DetailCard(title: "Process tree") {
+            let rows = rows
             if rows.isEmpty {
                 Text("The process tree is not available yet.")
                     .font(.portDetail)
-                    .foregroundStyle(Theme.tertiaryText)
+                    .foregroundStyle(Theme.secondaryText)
             } else {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(rows) { line in

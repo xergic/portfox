@@ -7,43 +7,28 @@ import PortfoxKit
 @MainActor
 @Observable
 final class DashboardState {
-    enum Filter: String, CaseIterable, Identifiable {
-        case all
-        case web
-        case api
-        case database
-        case system
-        case ignored
+    enum Scope: Hashable {
+        case all, development, web, api, infrastructure, leftBehind, system, ignored
+        case project(String)
 
-        var id: String { rawValue }
-
-        var displayName: String {
+        func title(in result: ScanResult) -> String {
             switch self {
-            case .all: "All"
+            case .all: "All Services"
+            case .development: "Development"
             case .web: "Web"
             case .api: "API"
-            case .database: "DB"
+            case .infrastructure: "Infrastructure"
+            case .leftBehind: "Left Behind"
             case .system: "System"
             case .ignored: "Ignored"
-            }
-        }
-
-        func accepts(_ service: RunningService) -> Bool {
-            switch self {
-            case .all: true
-            case .web: service.type.category == .web
-            case .api: service.type.category == .api || service.type.category == .tooling
-            case .database: service.type.category == .database || service.type.category == .infrastructure
-            case .system: service.classification == .systemNoise
-            // Not a predicate. The Ignored chip swaps the whole result the pane
-            // renders for `AppState.ignoredResult`, so everything reaching here
-            // is already ignored and only the search box still applies.
-            case .ignored: true
+            case .project(let id): result.groups.first { $0.id == id }?.project.name ?? "Project"
             }
         }
     }
 
-    var filter: Filter = .all
+    var scope: Scope = .all
+    var sortColumn: ServiceColumn?
+    var ascending = true
     var search = ""
     var selectedServiceID: String?
 
@@ -57,12 +42,6 @@ final class DashboardState {
 
     private let probe = HTTPProbe()
 
-    func selection(in result: ScanResult) -> RunningService? {
-        selection(among: services(in: result))
-    }
-
-    /// For callers that have already narrowed the result and must not pay for a
-    /// second pass to find out what is selected.
     func selection(among services: [RunningService]) -> RunningService? {
         if let selectedServiceID, let match = services.first(where: { $0.id == selectedServiceID }) {
             return match
@@ -70,18 +49,29 @@ final class DashboardState {
         return services.first
     }
 
-    /// The result narrowed by the chip and the search box, with its project
-    /// headings rebuilt so none of them names a service the filter dropped.
-    func filtered(_ result: ScanResult) -> ScanResult {
-        result.matching(search).keeping(filter.accepts)
+    func rows(in state: AppState) -> [RunningService] {
+        let source = scope == .ignored ? state.ignoredResult : state.result
+        let matches = source.matching(search)
+        let services: [RunningService]
+        switch scope {
+        case .all, .ignored:
+            services = state.sections(of: matches, showsStoppedPins: false).drawingOrder
+        case .development: services = matches.groups.flatMap(\.services)
+        case .web: services = matches.services.filter { $0.type.category == .web }
+        case .api: services = matches.services.filter { $0.type.category == .api || $0.type.category == .tooling }
+        case .system: services = matches.services.filter { $0.classification == .systemNoise }
+        case .infrastructure: services = matches.standalone
+        case .leftBehind:
+            let ids = Set(state.leftBehindServices.map(\.id))
+            services = matches.services.filter { ids.contains($0.id) }
+        case .project(let id):
+            // Search can regroup siblings, so use the original group's membership.
+            let ids = Set(source.groups.first { $0.id == id }?.services.map(\.id) ?? [])
+            services = matches.services.filter { ids.contains($0.id) }
+        }
+        guard let sortColumn else { return services }
+        return services.sorted { ascending ? sortColumn.before($0, $1) : sortColumn.before($1, $0) }
     }
-
-    /// Everything the sidebar shows, after the chip and the search box.
-    func services(in result: ScanResult) -> [RunningService] { filtered(result).services }
-
-    func groups(in result: ScanResult) -> [ProjectGroup] { filtered(result).groups }
-
-    func standalone(in result: ScanResult) -> [RunningService] { filtered(result).standalone }
 
     // MARK: - HTTP probe
 

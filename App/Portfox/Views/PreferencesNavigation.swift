@@ -33,138 +33,46 @@ enum PreferencesCategory: String, CaseIterable {
         case .agents: "terminal"
         }
     }
-
-    var subtitle: String {
-        switch self {
-        case .general: "Startup, shortcuts and updates"
-        case .appearance: "Choose how Portfox looks and what each service shows"
-        case .discovery: "Control how services are discovered and checked"
-        case .filtering: "Choose which services appear in your lists"
-        case .warnings: "Get a heads-up when a server needs your attention"
-        case .applications: "Choose where projects and commands open"
-        case .agents: "Install the CLI and skills, or connect an MCP client"
-        }
-    }
 }
 
-struct PreferencesSidebar: View {
+/// A toolbar shared by all settings pages, including the direct Agents shortcut.
+struct PreferencesToolbar: View {
     @Binding var selection: PreferencesCategory
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        HStack(spacing: 4) {
             ForEach(PreferencesCategory.allCases, id: \.self) { category in
-                PreferencesNavigationItem(
-                    title: category.title,
-                    symbol: category.symbol,
-                    isSelected: selection == category
-                ) { selection = category }
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(12)
-        .frame(width: 160)
-        .frame(maxHeight: .infinity)
-        .background(Theme.card.opacity(0.45))
-        .accessibilityLabel("Settings categories")
-    }
-}
-
-private struct PreferencesNavigationItem: View {
-    let title: String
-    let symbol: String
-    let isSelected: Bool
-    let action: () -> Void
-
-    @State private var isHovering = false
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 9) {
-                Image(systemName: symbol)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(isSelected ? Theme.accentText : Theme.secondaryText)
-                    .frame(width: 16)
-                Text(title)
-                    .lineLimit(1)
-                    .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
-                    .foregroundStyle(Theme.primaryText)
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 9)
-            .frame(height: 34)
-            .background(
-                RoundedRectangle.row.fill(isSelected ? Theme.selectedRow : isHovering ? Theme.cardHover : .clear)
-            )
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(AppControlStyle())
-        .onHover { isHovering = $0 }
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
-}
-
-struct PreferencesPageHeading: View {
-    let category: PreferencesCategory
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack {
-                Text(category == .agents ? "Agent integrations" : category.title)
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(Theme.primaryText)
-                    .accessibilityAddTraits(.isHeader)
-                if category == .agents {
-                    Spacer()
-                    Button {
-                        NSWorkspace.shared.open(AppInfo.repositoryURL.appendingPathComponent("blob/main/docs/agent-integrations.md"))
-                    } label: {
-                        HStack(spacing: 4) {
-                            Text("Setup guide")
-                            Image(systemName: "arrow.up.right")
-                        }
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(Theme.accentText)
+                let selected = selection == category
+                Button {
+                    selection = category
+                } label: {
+                    VStack(spacing: 4) {
+                        Image(systemName: category.symbol)
+                            .font(.system(size: 19, weight: .medium))
+                            .frame(height: 23)
+                        Text(category.title)
+                            .font(.system(size: 12, weight: selected ? .medium : .regular))
+                            .lineLimit(1)
                     }
-                    .buttonStyle(AppControlStyle())
-                    .help("Open the agent setup guide on GitHub")
+                    .foregroundStyle(selected ? Theme.accentText : Theme.primaryText)
+                    .frame(maxWidth: 90)
+                    .frame(height: 52)
+                    .background(selected ? Theme.cardHover : .clear, in: RoundedRectangle.row)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
             }
-            Text(category.subtitle)
-                .font(.portCaption)
-                .foregroundStyle(Theme.secondaryText)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 20)
-        .padding(.top, 20)
-        .padding(.bottom, 4)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .frame(maxWidth: .infinity)
+        .background(Theme.toolbarBackground)
     }
 }
 
 extension PreferencesSheet {
-    /// Keep the growing ignore list separate from the filtering controls.
     enum Page {
-        case preferences
-        case ignored
-
-        var symbol: String {
-            switch self {
-            case .preferences: "slider.horizontal.3"
-            case .ignored: "eye.slash"
-            }
-        }
-
-        var title: String {
-            switch self {
-            case .preferences: "Portfox preferences"
-            case .ignored: "Ignored services"
-            }
-        }
-
-        var subtitle: String {
-            switch self {
-            case .preferences: "Configure scanning, refresh and appearance"
-            case .ignored: "Hidden from every list, matched by port and project or binary"
-            }
-        }
+        case preferences, ignored
     }
 }

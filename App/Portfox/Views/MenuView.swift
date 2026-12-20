@@ -3,7 +3,6 @@ import SwiftUI
 
 struct MenuView: View {
     @Environment(AppState.self) private var state
-    @Environment(\.openWindow) private var openWindow
 
     /// Snapshot rendering forces the hover state, which has no pointer to trigger it.
     var forcesHover = false
@@ -13,6 +12,8 @@ struct MenuView: View {
 
     @State private var listHeight: CGFloat = Theme.Metrics.maximumListHeight
     @State private var query = ""
+    @State private var showingActions = false
+    @State private var searchFocusRequest = 0
     /// Moved by the arrow keys. Nil until one is pressed, so a fresh query
     /// highlights its first match rather than whatever was picked before.
     @State private var keyboardSelectionID: String?
@@ -21,7 +22,9 @@ struct MenuView: View {
         // A stopped pin cannot match a query, it has no service to search.
         let sections = state.sections(of: state.result.matching(query), showsStoppedPins: query.isEmpty)
         let ordered = sections.drawingOrder
-        let selectedID = selection(in: ordered)?.id
+        let selected = selection(in: ordered)
+        let target = selected ?? ordered.first
+        let selectedID = showingActions ? target?.id : selected?.id
         VStack(spacing: 0) {
             header
 
@@ -29,7 +32,7 @@ struct MenuView: View {
                 emptyState
             } else {
                 searchField
-                if sections.isEmpty {
+                if sections.isEmpty && (!query.isEmpty || state.leftovers.items.isEmpty) {
                     noMatches
                 } else {
                     ScrollViewReader { proxy in
@@ -50,28 +53,31 @@ struct MenuView: View {
             LeftBehindBanner()
             UpdateBanner()
             Divider().overlay(Theme.separator)
-            footer
+            footer(service: target)
         }
         .frame(width: Theme.Metrics.popoverWidth)
-        .background(Theme.sidebarBackground)
+        .background(scrolls ? Color.clear : Theme.sidebarBackground)
         .themedSurface(state.appearance.colorScheme)
         // On the root rather than the field, so the keys still work after a
         // click lands on a row and the field loses focus.
         .onKeyPress { press in handle(press, in: ordered) }
         .onAppear { state.popoverDidAppear() }
         .onDisappear {
+            keyboardSelectionID = nil
             query = ""
             state.popoverDidDisappear()
         }
         .onChange(of: query) { keyboardSelectionID = nil }
+        .onChange(of: showingActions) { if !showingActions { searchFocusRequest += 1 } }
     }
 
     private var searchField: some View {
         SearchField(
             text: $query,
-            prompt: "Search ports, projects, commands",
+            prompt: "Search ports or processes",
             focusesOnAppear: true,
-            isLive: scrolls
+            isLive: scrolls,
+            focusRequest: searchFocusRequest
         )
         .padding(.horizontal, Theme.Metrics.contentInset)
         .padding(.top, 2)
@@ -79,6 +85,7 @@ struct MenuView: View {
     }
 
     private func handle(_ press: KeyPress, in ordered: [RunningService]) -> KeyPress.Result {
+        guard !showingActions else { return .ignored }
         switch press.key {
         case .downArrow:
             return moveSelection(by: 1, in: ordered)
@@ -88,7 +95,7 @@ struct MenuView: View {
             guard let service = selection(in: ordered), service.browserURL != nil else { return .ignored }
             state.open(service)
             return .handled
-        case .delete where press.modifiers.contains(.command):
+        case .delete where press.phase == .down && press.modifiers.contains(.command):
             guard let service = selection(in: ordered), service.hasHostProcess else { return .ignored }
             Task { await state.stop(service) }
             return .handled
@@ -115,14 +122,21 @@ struct MenuView: View {
     }
 
     private var header: some View {
-        AppHeader(stacksSummary: true) {
-            if !state.result.services.isEmpty {
-                ServiceSummary(result: state.result, isPopover: true)
+        HStack(spacing: 7) {
+            AppIconView(size: 22)
+            Text(AppInfo.name).font(.system(size: 13, weight: .semibold))
+            Text("\(state.serviceCount) listening")
+                .font(.portDetail.monospacedDigit())
+                .foregroundStyle(Theme.secondaryText)
+                .lineLimit(1)
+            Spacer(minLength: 4)
+            ViewThatFits(in: .horizontal) {
+                FreedMemoryLabel()
+                Color.clear.frame(width: 0, height: 0)
             }
-        } trailing: {
             agentWaitButton
             IconButton(
-                symbol: "arrow.trianglehead.2.clockwise",
+                symbol: "arrow.clockwise",
                 help: "Refresh",
                 symbolSize: Theme.Metrics.headerSymbolSize,
                 frameSize: Theme.Metrics.headerButtonSize,
@@ -133,9 +147,8 @@ struct MenuView: View {
             }
         }
         .padding(.horizontal, Theme.Metrics.contentInset)
-        .padding(.top, 12)
-        .padding(.bottom, 12)
-        .background(Theme.toolbarBackground)
+        .padding(.top, 10)
+        .padding(.bottom, 8)
     }
 
     private var agentWaitButton: some View {
@@ -154,8 +167,8 @@ struct MenuView: View {
 
     private var noMatches: some View {
         VStack(spacing: 10) {
-            Text("No services match \u{201C}\(query)\u{201D}")
-                .font(.system(size: 12))
+            Text("No matching services")
+                .font(.portDetail)
                 .foregroundStyle(Theme.secondaryText)
             if let port = queriedPort {
                 let isWaiting = state.isWaiting(for: .port(port))
@@ -163,6 +176,9 @@ struct MenuView: View {
                     state.toggleWait(for: .port(port), label: "port \(port)")
                 }
                 .controlSize(.small)
+            } else {
+                Button("Clear Search") { query = "" }
+                    .controlSize(.small)
             }
         }
         .frame(maxWidth: .infinity)
@@ -197,15 +213,16 @@ struct MenuView: View {
         .padding(.vertical, 34)
     }
 
-    private var footer: some View {
+    private func footer(service: RunningService?) -> some View {
         HStack(spacing: 12) {
-            FooterButton(title: "Dashboard", symbol: "sidebar.left", tint: Theme.accentText) {
-                WindowPresenter.showDashboard(openWindow)
+            FooterButton(title: "Dashboard", symbol: "sidebar.left", tint: Theme.primaryText) {
+                WindowPresenter.showDashboard()
             }
             Spacer()
-            FooterButton(title: "Preferences…", symbol: "slider.horizontal.3") {
+            ServiceActionsButton(service: service, showingActions: $showingActions)
+            IconButton(symbol: "slider.horizontal.3", help: "Preferences", symbolSize: 13, frameSize: 24, filled: true) {
                 state.presentedSheet = .preferences
-                WindowPresenter.showDashboard(openWindow)
+                WindowPresenter.showDashboard()
             }
             // ImageRenderer cannot draw the native menu control.
             if scrolls {
@@ -216,7 +233,6 @@ struct MenuView: View {
         }
         .padding(.horizontal, Theme.Metrics.contentInset)
         .padding(.vertical, 8)
-        .background(Theme.toolbarBackground)
     }
 
     private var moreLabel: some View {
@@ -231,7 +247,7 @@ struct MenuView: View {
         return Menu {
             Button("About Portfox  " + AppInfo.versionLabel) {
                 state.presentedSheet = .about
-                WindowPresenter.showDashboard(openWindow)
+                WindowPresenter.showDashboard()
             }
             if targets.count > 1 {
                 Divider()

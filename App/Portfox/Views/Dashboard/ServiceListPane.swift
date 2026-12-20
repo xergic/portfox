@@ -1,126 +1,112 @@
 import PortfoxKit
 import SwiftUI
 
-/// The dashboard sidebar. Reuses the popover's own project sections and service
-/// rows, with selection standing in for hover.
 struct ServiceListPane: View {
     @Environment(AppState.self) private var state
-    /// The result to draw. Not read off `AppState` directly, because the Ignored
-    /// chip renders `ignoredResult` through this same pane.
-    let result: ScanResult
     @Bindable var dashboard: DashboardState
-
-    var scrolls = true
-    var forcesHover = false
+    let scrolls: Bool
 
     var body: some View {
         VStack(spacing: 0) {
-            searchField
-            filters
-            Divider().overlay(Theme.separator)
-            list
-            LeftBehindBanner()
-            UpdateBanner()
-            Divider().overlay(Theme.separator)
-            footer
-        }
-    }
-
-    private var searchField: some View {
-        SearchField(
-            text: $dashboard.search,
-            prompt: "Search by port, framework, path",
-            isLive: scrolls
-        )
-        .padding(.horizontal, Theme.Metrics.contentInset)
-        .padding(.top, 12)
-        .padding(.bottom, 8)
-    }
-
-    private var filters: some View {
-        HStack {
-            SegmentedControl(
-                selection: $dashboard.filter,
-                options: availableFilters.map { ($0, $0.displayName) },
-                font: .system(size: 11, weight: .medium)
-            )
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, Theme.Metrics.contentInset)
-        .padding(.bottom, 10)
-    }
-
-    /// The system chip only makes sense once noise is being scanned at all, and
-    /// the ignored chip only once something ignored is actually running. Entries
-    /// whose process is stopped are a Preferences concern. The database chip
-    /// matches the standalone bucket, which hiding daemons empties.
-    private var availableFilters: [DashboardState.Filter] {
-        DashboardState.Filter.allCases.filter { filter in
-            switch filter {
-            case .system: state.showAllListeners
-            case .ignored: state.hasRunningIgnoredServices
-            case .database: !state.hidesDaemons
-            default: true
+            // Reserve the drag area and the standard window controls.
+            Color.clear.frame(height: 44)
+            if scrolls {
+                ScrollView { navigation }
+            } else {
+                navigation
             }
-        }
-    }
-
-    @ViewBuilder
-    private var list: some View {
-        if scrolls {
-            ScrollView { listContent }
-                .frame(maxHeight: .infinity)
-                .scrollBounceBehavior(.basedOnSize)
-        } else {
-            listContent
             Spacer(minLength: 0)
-        }
-    }
-
-    private var listContent: some View {
-        // Narrowed once. Each call to `dashboard.filtered` is a full pass.
-        let visible = dashboard.filtered(result)
-        return ServiceSections(
-            sections: state.sections(of: visible, showsStoppedPins: showsStoppedPins),
-            selectedID: dashboard.selection(among: visible.services)?.id,
-            showsHoverActions: false,
-            onSelect: select,
-            forcesHover: forcesHover,
-            showsLeftovers: showsStoppedPins
-        )
-    }
-
-    /// Placeholders and leftovers cannot match a search or a category chip.
-    private var showsStoppedPins: Bool {
-        dashboard.search.isEmpty && dashboard.filter == .all
-    }
-
-    private func select(_ service: RunningService) {
-        dashboard.selectedServiceID = service.id
-    }
-
-    /// Sockets, not services. The header counts services, and a single service
-    /// often holds several listening sockets. `keeping` carries `allSockets`
-    /// through untouched, so a narrowed result still counts every listener.
-    private var footer: some View {
-        HStack {
-            Text("\(result.allSockets.count) active listeners")
+            Text("\(state.result.allSockets.count) active listeners")
                 .font(.portCaption)
                 .foregroundStyle(Theme.secondaryText)
-            Spacer()
-            Button {
-                state.presentedSheet = .agents
-            } label: {
-                Label("Agent integrations", systemImage: "terminal")
-                    .font(.portCaption.weight(.medium))
-                    .foregroundStyle(Theme.accentText)
+                .padding(.vertical, 8)
+            UpdateBanner()
+            Divider()
+            HStack(spacing: 7) {
+                AppIconView(size: 21)
+                Text(AppInfo.name).font(.portName)
+                Spacer()
+                IconButton(symbol: "terminal", help: "Agent integrations") { state.presentedSheet = .agents }
+                IconButton(symbol: "slider.horizontal.3", help: "Preferences") { state.presentedSheet = .preferences }
             }
-            .buttonStyle(AppControlStyle())
-            .help("Set up the CLI, agent skills and MCP connections")
+            .padding(12)
         }
-        .padding(.horizontal, Theme.Metrics.contentInset)
-        .padding(.vertical, 10)
-        .background(Theme.toolbarBackground)
+        .background {
+            if scrolls { SidebarMaterial() } else { Theme.sidebarBackground }
+        }
+    }
+
+    private var navigation: some View {
+        let result = state.result
+        return VStack(alignment: .leading, spacing: 2) {
+            heading("Library")
+            item(.all, "list.bullet", result.services.count)
+            item(.development, "folder", result.groups.reduce(0) { $0 + $1.services.count })
+            if !state.hidesDaemons {
+                item(.infrastructure, "server.rack", result.standalone.count)
+            }
+            item(.leftBehind, "exclamationmark.triangle", state.leftBehindServices.count)
+            if state.showAllListeners {
+                item(.system, "gearshape.2", result.services.filter { $0.classification == .systemNoise }.count)
+            }
+            if state.hasRunningIgnoredServices {
+                item(.ignored, "eye.slash", state.ignoredResult.services.count)
+            }
+            if !result.groups.isEmpty {
+                heading("Projects")
+                ForEach(result.groups) { group in
+                    item(.project(group.id), state.isPinned(group) ? "pin.fill" : "folder", group.services.count, title: group.project.name)
+                        .help(group.project.displayPath)
+                        .contextMenu {
+                            Button(state.isPinned(group) ? "Unpin" : "Pin to Top") { state.togglePin(group) }
+                            Button("Reveal in Finder") { state.reveal(group.project.root) }
+                        }
+                }
+            }
+            heading("Categories")
+            item(.web, "globe", result.services.filter { $0.type.category == .web }.count)
+            item(.api, "terminal", result.services.filter { $0.type.category == .api || $0.type.category == .tooling }.count)
+        }
+        .padding(.horizontal, 9)
+    }
+
+    private func heading(_ title: String) -> some View {
+        Text(title)
+            .groupLabelStyle()
+            .padding(.leading, 9)
+            .padding(.top, 10)
+            .padding(.bottom, 4)
+    }
+
+    private func item(_ scope: DashboardState.Scope, _ symbol: String, _ count: Int, title: String? = nil) -> some View {
+        let selected = dashboard.scope == scope
+        return Button {
+            dashboard.scope = scope
+            dashboard.search = ""
+            dashboard.selectedServiceID = nil
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: symbol)
+                    .frame(width: 17)
+                    .foregroundStyle(scope == .leftBehind ? Theme.warning : Theme.accent)
+                Text(title ?? scope.title(in: state.result))
+                    .fontWeight(selected ? .medium : .regular)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Spacer(minLength: 2)
+                Text(String(count))
+                    .font(.portDetail.monospacedDigit())
+                    .foregroundStyle(Theme.secondaryText)
+            }
+            .font(.system(size: 13))
+            .foregroundStyle(Theme.primaryText)
+            .padding(.horizontal, 9)
+            .frame(height: 32)
+            .background(selected ? Theme.sidebarSelection : .clear, in: RoundedRectangle.row)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
@@ -148,4 +134,16 @@ enum ByteFormat {
         formatter.countStyle = .memory
         return formatter.string(fromByteCount: Int64(bytes))
     }
+}
+
+/// The sidebar's vibrancy, which `ImageRenderer` cannot draw.
+private struct SidebarMaterial: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = .sidebar
+        view.blendingMode = .behindWindow
+        return view
+    }
+
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
 }

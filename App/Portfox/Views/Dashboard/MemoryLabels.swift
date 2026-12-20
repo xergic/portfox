@@ -52,7 +52,7 @@ struct ResidentMemoryRow: View {
     let pid: pid_t
 
     var body: some View {
-        LabeledRow(label: "Resident memory", value: state.memory(of: pid).map(ByteFormat.short), layout: .inline)
+        LabeledRow(label: "Resident memory", value: state.memory(of: pid).map(ByteFormat.short))
     }
 }
 

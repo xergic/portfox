@@ -11,10 +11,11 @@ struct PreferencesSheet: View {
     @State private var launchAtLogin = LaunchAtLogin()
     @State private var page: Page
     @State private var category: PreferencesCategory
+    @State private var contentHeight: CGFloat = 460
 
     @State private var ignoredHeight: CGFloat = Theme.Metrics.maximumListHeight
 
-    /// `ImageRenderer` lays out in a single pass and never draws scroll content.
+    /// Snapshots expand all sections so controls below the fold are visible.
     var scrolls = true
 
     init(page: Page = .preferences, category: PreferencesCategory = .general, scrolls: Bool = true) {
@@ -24,81 +25,48 @@ struct PreferencesSheet: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            header
-            Divider().overlay(Theme.separator)
-            HStack(spacing: 0) {
-                PreferencesSidebar(selection: Binding(
-                    get: { category },
-                    set: { category = $0; page = .preferences }
-                ))
-                Divider().overlay(Theme.separator)
-                VStack(alignment: .leading, spacing: 0) {
-                    if page == .preferences {
-                        PreferencesPageHeading(category: category)
-                        scrollContent
-                    } else {
-                        ignoredContent
+        VStack(spacing: 0) {
+            PreferencesToolbar(selection: Binding(
+                get: { category },
+                set: { category = $0; page = .preferences }
+            ))
+            Divider()
+            if page == .ignored {
+                HStack {
+                    Button { page = .preferences } label: {
+                        Label("Filtering", systemImage: "chevron.left")
                     }
-                    Spacer(minLength: 0)
+                    .buttonStyle(.borderless)
+                    Spacer()
+                    Text("Ignored services").font(.headline)
+                    Spacer()
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .padding(.horizontal, 20)
+                .padding(.top, 14)
+                ignoredContent
+            } else {
+                settings
             }
-            .frame(minHeight: 480, maxHeight: scrolls ? 480 : nil)
-            Divider().overlay(Theme.separator)
+            Divider()
             footer
         }
-        .frame(width: 720)
-        .background(Theme.background)
+        .frame(width: 690)
+        .background(Theme.toolbarBackground)
         .themedSurface(state.appearance.colorScheme)
-    }
-
-    private var header: some View {
-        HStack(spacing: 8) {
-            if page == .ignored {
-                IconButton(
-                    symbol: "chevron.left",
-                    help: "Back to filtering",
-                    frameSize: Theme.Metrics.headerButtonSize,
-                    filled: true
-                ) { page = .preferences }
-            }
-
-            RoundedRectangle.row
-                .fill(Theme.accent)
-                .frame(width: 22, height: 22)
-                .overlay(
-                    Image(systemName: page.symbol)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(Theme.onAccent)
-                )
-
-            Text(page.title)
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(Theme.primaryText)
-
-            Spacer()
-
-            IconButton(
-                symbol: "xmark",
-                help: "Close",
-                frameSize: Theme.Metrics.headerButtonSize,
-                filled: true
-            ) { dismiss() }
+        .background {
+            Button("Close Settings") { dismiss() }
                 .keyboardShortcut(.cancelAction)
+                .opacity(0)
+                .accessibilityHidden(true)
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 14)
     }
 
-    @ViewBuilder
-    private var scrollContent: some View {
-        if scrolls {
-            ScrollView { sections }
-                .id(category)
-        } else {
+    private var settings: some View {
+        MeasuredScrollView(height: $contentHeight, maximum: 460, scrolls: scrolls) {
             sections
         }
+        .background(Theme.card)
+        .id(category)
     }
 
     private var sections: some View {
@@ -123,7 +91,7 @@ struct PreferencesSheet: View {
                 title: "Refresh automatically",
                 subtitle: "Scan for listening services while a window is open"
             ) {
-                PreferenceCheckbox(isOn: $state.automaticRefresh)
+                PreferenceSwitch(isOn: $state.automaticRefresh)
             }
             PreferenceDivider()
             PreferenceRow(title: "Polling interval") {
@@ -139,7 +107,7 @@ struct PreferencesSheet: View {
                 title: "Check HTTP status",
                 subtitle: "Check once when a service starts or Portfox opens"
             ) {
-                PreferenceCheckbox(isOn: $state.checksHealth)
+                PreferenceSwitch(isOn: $state.checksHealth)
             }
             PreferenceDivider()
             arrivalNotificationRow
@@ -153,7 +121,7 @@ struct PreferencesSheet: View {
         @Bindable var notifier = state.notifier
         return VStack(spacing: 0) {
             PreferenceRow(title: "Notify when a service appears", subtitle: arrivalSubtitle) {
-                PreferenceCheckbox(isOn: $notifier.isEnabled)
+                PreferenceSwitch(isOn: $notifier.isEnabled)
             }
             if let error = state.notifier.lastError {
                 Text(error)
@@ -176,76 +144,75 @@ struct PreferencesSheet: View {
 }
 
 extension PreferencesSheet {
+    @ViewBuilder
     private var appearanceSection: some View {
-        PreferencesSection(title: "Theme and service list") {
-            @Bindable var state = state
-            @Bindable var appearance = state.appearance
+        @Bindable var appearance = state.appearance
+        PreferencesSection(title: "Appearance") {
             PreferenceRow(
                 title: "Theme",
-                subtitle: "Use your Mac’s appearance or choose your own"
+                subtitle: "System follows your Mac’s appearance"
             ) {
                 SegmentedControl(
                     selection: $appearance.preference,
-                    options: AppAppearance.allCases.map { ($0, $0.displayName) },
-                    font: .system(size: 11, weight: .medium)
+                    options: AppAppearance.allCases.map { ($0, $0.displayName) }
                 )
             }
-            PreferenceDivider()
+        }
+        PreferencesSection(title: "Service list") {
+            @Bindable var state = state
             PreferenceRow(
                 title: "Show count in menu bar",
-                subtitle: "Draw the number of active services next to the icon"
+                subtitle: "Display the number of active services beside the icon"
             ) {
-                PreferenceCheckbox(isOn: $state.showsMenuBarCount)
+                PreferenceSwitch(isOn: $state.showsMenuBarCount)
             }
             PreferenceDivider()
             PreferenceRow(
                 title: "Service list layout",
-                subtitle: "Lead each row with the service, or with the project it belongs to"
+                subtitle: "Choose which name appears first in each row"
             ) {
                 SegmentedControl(
                     selection: $state.cellLayout,
-                    options: ServiceCellLayout.allCases.map { ($0, $0.displayName) },
-                    font: .system(size: 11, weight: .medium)
+                    options: ServiceCellLayout.allCases.map { ($0, $0.displayName) }
                 )
             }
             PreferenceDivider()
             PreferenceRow(
                 title: "Agent badges",
-                subtitle: "Show the agent that started a server as its logo, or by name"
+                subtitle: "Identify the agent that started each service"
             ) {
                 SegmentedControl(
                     selection: $state.agentBadgeStyle,
-                    options: AgentBadgeStyle.allCases.map { ($0, $0.displayName) },
-                    font: .system(size: 11, weight: .medium)
+                    options: AgentBadgeStyle.allCases.map { ($0, $0.displayName) }
                 )
             }
             PreferenceDivider()
             PreferenceRow(
                 title: "Compact rows",
-                subtitle: "One line per service, so more fit before the list scrolls"
+                subtitle: "Fit more services in the menu bar popover"
             ) {
-                PreferenceCheckbox(isOn: $state.compactRows)
+                PreferenceSwitch(isOn: $state.compactRows)
             }
             PreferenceDivider()
             PreferenceRow(
                 title: "Show versions",
                 subtitle: "Show project and service versions in the menu and dashboard"
             ) {
-                PreferenceCheckbox(isOn: $state.showsVersions)
+                PreferenceSwitch(isOn: $state.showsVersions)
             }
             PreferenceDivider()
             PreferenceRow(
                 title: "Show uptime",
-                subtitle: "How long each service has been running, beside its folder"
+                subtitle: "Show how long each service has been running"
             ) {
-                PreferenceCheckbox(isOn: $state.showsUptime)
+                PreferenceSwitch(isOn: $state.showsUptime)
             }
             PreferenceDivider()
             PreferenceRow(
                 title: "Show CPU usage",
                 subtitle: cpuSubtitle
             ) {
-                PreferenceCheckbox(isOn: $state.showsCPU)
+                PreferenceSwitch(isOn: $state.showsCPU)
             }
         }
     }
@@ -300,28 +267,28 @@ extension PreferencesSheet {
                 title: "Show all listeners",
                 subtitle: "Include background system ports such as CUPS or mDNSResponder"
             ) {
-                PreferenceCheckbox(isOn: $state.showAllListeners)
+                PreferenceSwitch(isOn: $state.showAllListeners)
             }
             PreferenceDivider()
             PreferenceRow(
                 title: "Show agent leftovers",
                 subtitle: "List processes a coding agent left running that hold no port, such as a test watcher"
             ) {
-                PreferenceCheckbox(isOn: Binding(get: { state.leftovers.isEnabled }, set: { state.setShowsLeftovers($0) }))
+                PreferenceSwitch(isOn: Binding(get: { state.leftovers.isEnabled }, set: { state.setShowsLeftovers($0) }))
             }
             PreferenceDivider()
             PreferenceRow(
                 title: "Hide infrastructure and daemons",
                 subtitle: "Leave out databases, daemons and anything without a project, and drop them from the counts"
             ) {
-                PreferenceCheckbox(isOn: $state.hidesDaemons)
+                PreferenceSwitch(isOn: $state.hidesDaemons)
             }
             PreferenceDivider()
             PreferenceRow(
                 title: "Group related services by project",
                 subtitle: "Fold sibling repositories under their shared parent directory"
             ) {
-                PreferenceCheckbox(isOn: $state.groupSiblingRepositories)
+                PreferenceSwitch(isOn: $state.groupSiblingRepositories)
             }
             PreferenceDivider()
             DisclosureRow(
@@ -370,7 +337,7 @@ extension PreferencesSheet {
     }
 
     private var ignoredSubtitle: String {
-        state.ignoredEntries.isEmpty ? Self.ignoreHint : Page.ignored.subtitle
+        state.ignoredEntries.isEmpty ? Self.ignoreHint : "Hidden from every list, matched by port and project or binary"
     }
 
     /// By port, because insertion order tells the user nothing.
@@ -382,9 +349,9 @@ extension PreferencesSheet {
         PreferencesSection(title: "Startup and behavior") {
             PreferenceRow(
                 title: "Launch at login",
-                subtitle: "Start Portfox automatically when you log in"
+                subtitle: "Open Portfox in the menu bar when you sign in"
             ) {
-                PreferenceCheckbox(isOn: Binding(
+                PreferenceSwitch(isOn: Binding(
                     get: { launchAtLogin.isEnabled },
                     set: { launchAtLogin.set($0) }
                 ))
@@ -402,11 +369,10 @@ extension PreferencesSheet {
             }
             PreferenceDivider()
             PreferenceRow(
-                title: "Open Portfox",
-                subtitle: "A shortcut that opens the menu from any app"
+                title: "Menu bar shortcut",
+                subtitle: "Show or hide the menu from any app"
             ) {
-                KeyboardShortcuts.Recorder(for: .togglePopover)
-                    .frame(width: 140)
+                KeyboardShortcuts.Recorder(for: .togglePopover).frame(width: 140)
             }
             PreferenceDivider()
             @Bindable var state = state
@@ -414,7 +380,7 @@ extension PreferencesSheet {
                 title: "Share anonymous usage data",
                 subtitle: "Never includes project names, paths or ports"
             ) {
-                PreferenceCheckbox(isOn: $state.sharesUsageData)
+                PreferenceSwitch(isOn: $state.sharesUsageData)
             }
         }
     }
@@ -425,32 +391,34 @@ extension PreferencesSheet {
             title: "Check for updates automatically",
             subtitle: "Look for a new version once a day"
         ) {
-            PreferenceCheckbox(isOn: $updater.automaticallyChecks)
+            PreferenceSwitch(isOn: $updater.automaticallyChecks)
         }
         PreferenceDivider()
         PreferenceRow(title: "Check for updates") {
-            ActionButton(symbol: "arrow.down.circle", label: "Check Now") { state.checkForUpdates() }
+            Button("Check Now") { state.checkForUpdates() }
                 .disabled(!updater.canCheckForUpdates)
         }
     }
 
     private var footer: some View {
         HStack {
-            Text("Changes are saved automatically")
-                .font(.portCaption)
-                .foregroundStyle(Theme.secondaryText)
-            Spacer()
-            ActionButton(
-                symbol: page == .ignored ? "chevron.left" : "checkmark",
-                label: page == .ignored ? "Back" : "Done",
-                isPrimary: true
-            ) {
-                if page == .ignored { page = .preferences } else { dismiss() }
+            if category == .agents {
+                Link(destination: AppInfo.repositoryURL.appendingPathComponent("blob/main/docs/agent-integrations.md")) {
+                    Label("Setup guide", systemImage: "arrow.up.right.square")
+                }
+            } else {
+                Text(AppInfo.name + " " + AppInfo.versionLabel)
+                    .font(.caption)
+                    .foregroundStyle(Theme.secondaryText)
             }
-            .keyboardShortcut(.defaultAction)
+            Spacer()
+            Button("Done") { dismiss() }
+                .keyboardShortcut(.defaultAction)
+                .buttonStyle(.borderedProminent)
+                .controlSize(.regular)
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 12)
     }
 }
 

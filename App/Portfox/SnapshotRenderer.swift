@@ -62,14 +62,18 @@ enum SnapshotRenderer {
             state.arrivals.force(first)
         }
 
-        let renderer = ImageRenderer(content: content(for: request.surface, state: state))
-        renderer.scale = 2
-
-        // The logos are asset appearance variants, resolved against the drawing
-        // appearance when the image is rasterised. Under `ImageRenderer` that is the
-        // system's, so a light snapshot on a dark Mac drew white marks on white.
+        let content = content(for: request.surface, state: state)
+        let appearance = state.appearance.nsAppearance ?? .currentDrawing()
         var rendered: NSImage?
-        (state.appearance.nsAppearance ?? .currentDrawing()).performAsCurrentDrawingAppearance { rendered = renderer.nsImage }
+        appearance.performAsCurrentDrawingAppearance {
+            if request.surface == .preferences {
+                rendered = renderSettings(content, appearance: appearance)
+            } else {
+                let renderer = ImageRenderer(content: content)
+                renderer.scale = 2
+                rendered = renderer.nsImage
+            }
+        }
 
         guard let image = rendered,
               let tiff = image.tiffRepresentation,
@@ -88,6 +92,22 @@ enum SnapshotRenderer {
             FileHandle.standardError.write(Data("snapshot failed to write: \(error)\n".utf8))
             exit(1)
         }
+    }
+
+    /// Native switches, segmented pickers and shortcut recorders need an AppKit
+    /// drawing context. The hosting window stays offscreen for the entire capture.
+    private static func renderSettings(_ content: some View, appearance: NSAppearance) -> NSImage? {
+        let view = NSHostingView(rootView: content)
+        let window = NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: false)
+        window.appearance = appearance
+        window.contentView = view
+        window.setContentSize(view.fittingSize)
+        view.layoutSubtreeIfNeeded()
+        guard let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return nil }
+        view.cacheDisplay(in: view.bounds, to: bitmap)
+        let image = NSImage(size: view.bounds.size)
+        image.addRepresentation(bitmap)
+        return image
     }
 
     /// Render any category without changing persisted settings.

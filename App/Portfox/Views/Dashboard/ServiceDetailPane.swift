@@ -33,18 +33,20 @@ struct ServiceDetailPane: View {
     }
 
     private var panels: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 12) {
             ServiceHeaderView(service: service, projectIconPath: service.project?.iconPath)
+            if let origin = service.origin, origin.isAbandoned {
+                let reason = origin.agent.map { "The \($0.displayName) session ended" } ?? "The parent process exited"
+                Label("\(reason). \(service.displayName) is still listening on port \(String(service.port)).",
+                      systemImage: "exclamationmark.triangle")
+                    .font(.portDetail).foregroundStyle(Theme.warning)
+            }
             if showsMetrics {
                 ServiceMetrics(pid: service.listenerProcess.pid, uptime: uptime)
             }
 
-            HStack(alignment: .top, spacing: 16) {
-                metadata
-                if service.localURL != nil {
-                    inspection
-                }
-            }
+            metadata
+            if service.localURL != nil { inspection }
 
             // A container's real process lives in a VM. The tree here would be
             // the forwarder's, identical on every row of the stack.
@@ -55,50 +57,30 @@ struct ServiceDetailPane: View {
     }
 
     private var metadata: some View {
-        DetailCard(title: "Process") {
-            VStack(spacing: 8) {
-                if state.showsVersions {
-                    if service.projectIdentifiesService, let version = service.project?.version {
-                        LabeledRow(label: "Project version", value: version, layout: .inline)
-                    }
-                    if let version = service.version {
-                        LabeledRow(label: "Service version", value: version, layout: .inline)
-                    }
+        HStack(alignment: .top, spacing: 28) {
+            VStack(spacing: 6) {
+                CardDivider()
+                LabeledRow(label: "Executable", value: service.listenerProcess.resolvedExecutablePath)
+                if state.showsVersions, let version = service.version {
+                    CardDivider()
+                    LabeledRow(label: "Version", value: version)
                 }
-                LabeledRow(label: "PID", value: String(service.listenerProcess.pid), layout: .inline)
-                LabeledRow(
-                    label: "Executable",
-                    value: service.listenerProcess.resolvedExecutablePath,
-                    layout: .inline,
-                    valueColor: Theme.pathExecutable
-                )
-                LabeledRow(
-                    label: "Working directory",
-                    value: workingDirectory,
-                    layout: .inline,
-                    valueColor: Theme.pathDirectory
-                )
-                switch service.origin {
-                case .orphaned:
-                    LabeledRow(
-                        label: "Orphaned",
-                        value: "Parent exited, nothing will stop it",
-                        layout: .inline,
-                        valueFont: .portDetail,
-                        valueColor: Theme.warning
-                    )
-                case .agent(let agent):
-                    LabeledRow(label: "Started by", value: agent.displayName, layout: .inline, valueFont: .portDetail)
-                case .agentEnded(let agent):
-                    LabeledRow(
-                        label: "Started by",
-                        value: "\(agent.displayName), session ended",
-                        layout: .inline,
-                        valueFont: .portDetail,
-                        valueColor: Theme.warning
-                    )
-                case nil:
-                    EmptyView()
+                CardDivider()
+                LabeledRow(label: "Directory", value: workingDirectory)
+                if state.showsVersions, service.projectIdentifiesService, let version = service.project?.version {
+                    CardDivider()
+                    LabeledRow(label: "Project version", value: version)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            VStack(spacing: 6) {
+                CardDivider()
+                LabeledRow(label: "PID", value: String(service.listenerProcess.pid))
+                CardDivider()
+                LabeledRow(label: "Started by", value: ServiceColumn.sourceName(service))
+                if service.hasHostProcess && !showsMetrics {
+                    CardDivider()
+                    ResidentMemoryRow(pid: service.listenerProcess.pid)
                 }
                 if let title = state.sessionTitle(for: service) {
                     LabeledRow(label: "Session", value: title, layout: .inline, valueFont: .portDetail)
@@ -130,14 +112,12 @@ struct ServiceDetailPane: View {
                         layout: .inline
                     )
                 }
-                if service.hasHostProcess && !showsMetrics {
-                    ResidentMemoryRow(pid: service.listenerProcess.pid)
-                }
                 if state.canWatch(service) {
                     CardDivider()
                     watchRow
                 }
             }
+            .frame(maxWidth: .infinity)
         }
     }
 
@@ -147,7 +127,10 @@ struct ServiceDetailPane: View {
                 .font(.portDetail)
                 .foregroundStyle(Theme.secondaryText)
             Spacer(minLength: 8)
-            PreferenceCheckbox(isOn: state.watchBinding(for: service))
+            Toggle("Notify when it stops", isOn: state.watchBinding(for: service))
+                .labelsHidden()
+                .toggleStyle(.checkbox)
+                .controlSize(.small)
         }
     }
 
@@ -176,12 +159,14 @@ struct ServiceDetailPane: View {
                         .foregroundStyle(Theme.danger)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 case nil:
-                    Text("Not inspected yet. Portfox never probes a server on its own.")
-                        .font(.portDetail)
-                        .foregroundStyle(Theme.tertiaryText)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    HStack {
+                        Text("Send a GET request to check the status, page title and response time.")
+                            .font(.portDetail)
+                            .foregroundStyle(Theme.secondaryText)
+                        probeButton
+                    }
                 }
-                probeButton
+                if dashboard.probeResult(for: service) != nil { probeButton }
             }
         }
     }

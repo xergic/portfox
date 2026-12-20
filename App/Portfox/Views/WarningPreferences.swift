@@ -11,7 +11,7 @@ struct WarningPreferences: View {
         @Bindable var idle = state.idleAlerts
         PreferencesSection(title: "Resource alerts") {
             PreferenceRow(title: "Warn about memory use", subtitle: memorySubtitle) {
-                PreferenceCheckbox(isOn: $state.warnsAboutMemory)
+                PreferenceSwitch(isOn: $state.warnsAboutMemory)
             }
             PreferenceDivider()
             limitRow("One server", selection: $limits.perServiceGB, choices: MemoryAlerts.perServiceChoices,
@@ -21,7 +21,7 @@ struct WarningPreferences: View {
                      isEnabled: state.warnsAboutMemory) { "\($0) GB" }
             PreferenceDivider()
             PreferenceRow(title: "Warn about idle agent servers", subtitle: idleSubtitle) {
-                PreferenceCheckbox(isOn: $state.warnsAboutIdleServers)
+                PreferenceSwitch(isOn: $state.warnsAboutIdleServers)
             }
             PreferenceDivider()
             limitRow("Idle for", selection: $idle.limitMinutes, choices: IdleAlerts.limitChoices,

@@ -10,30 +10,29 @@ struct ServiceHeaderView: View {
     var projectIconPath: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 12) {
-                ServiceIconView(type: service.type, projectIconPath: projectIconPath, size: 36)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(title)
-                        .font(.system(size: 20, weight: .semibold))
-                        .foregroundStyle(Theme.primaryText)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    HStack(spacing: 6) {
-                        if let subtitle {
-                            Text(subtitle)
-                            Text("·")
-                        }
-                        Text(service.primarySocket.displayHost + ":" + String(service.port))
-                            .font(.portSubtitle)
-                            .fixedSize()
+        HStack(spacing: 12) {
+            ServiceIconView(type: service.type, projectIconPath: state.cellLayout == .projectFirst ? projectIconPath : nil, size: 34)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(Theme.primaryText)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                HStack(spacing: 6) {
+                    if let subtitle {
+                        Text(subtitle)
+                        Text("·")
                     }
-                    .font(.portDetail)
-                    .foregroundStyle(Theme.secondaryText)
+                    Text(service.primarySocket.displayHost + ":" + String(service.port))
+                        .font(.portSubtitle)
+                        .fixedSize()
                 }
-                Spacer(minLength: 8)
-                HealthPill(service: service)
+                .font(.portDetail)
+                .lineLimit(1)
+                .foregroundStyle(Theme.secondaryText)
             }
+            Spacer(minLength: 8)
+            HealthPill(service: service)
             actions
         }
         .opacity(state.isBusy(service) ? 0.5 : 1)
@@ -66,7 +65,6 @@ struct ServiceHeaderView: View {
                     Task { await state.restart(service) }
                 }
             }
-            Spacer(minLength: 8)
             if service.hasHostProcess {
                 stopButton
             }

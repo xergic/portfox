@@ -12,6 +12,7 @@ struct DashboardView: View {
         @Bindable var state = state
 
         DashboardContent(dashboard: dashboard)
+            .ignoresSafeArea(.container, edges: .top)
             .environment(state)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.background)
@@ -43,12 +44,9 @@ struct DashboardView: View {
             }
     }
 
-    /// Activation has to happen here rather than beside `openWindow`, because at
-    /// that point the window does not exist yet and there is nothing to raise.
     private func attach(_ window: NSWindow) {
         self.window = window
-        NSApp.activate()
-        window.makeKeyAndOrderFront(nil)
+        WindowPresenter.attach(window)
         window.isRestorable = false
         applyAppearance(to: window)
     }
