@@ -2,6 +2,24 @@
 
 Notable changes to Portfox. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.0.0] - 2026-12-20
+
+### Added
+
+- Press **⌘F** to find a service in the dashboard or **⌘K** to open quick actions for the selected service.
+- Press **⌥⌘I** to give the service list the full window or bring the inspector back. Portfox remembers your choice.
+
+### Changed
+
+- The redesigned dashboard groups services by project and category in the sidebar. Sort the table by service, project, port, PID or who started the service. Inspect HTTP responses and the process tree below the table.
+- Portfox has a new teal fox app icon and a matching menu bar icon. The menu opens in a native macOS popover anchored to the fox.
+- The new Preferences toolbar groups settings by task. Adjust them with native macOS switches and pickers.
+
+### Fixed
+
+- The dashboard appears in the Dock and ⌘Tab while open. Opening it again restores a minimized window and brings About or Preferences forward. Closing the dashboard leaves Portfox running in the menu bar.
+- Database storage folders no longer appear as project names. Services in the same project show their subfolders so you can tell them apart.
+
 ## [1.9.0] - 2026-12-19
 
 ### Added
