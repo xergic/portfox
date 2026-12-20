@@ -59,32 +59,20 @@ struct ProjectSectionView: View {
                     .help("Pinned to the top")
             }
             Spacer(minLength: 8)
-            Text(group.project.displayPath)
-                .font(.portSubtitle)
-                .foregroundStyle(Theme.tertiaryText)
-                .lineLimit(1)
-                .truncationMode(.head)
-                .frame(minWidth: Theme.Metrics.pathMinWidth, alignment: .trailing)
-                .opacity(showsHoverActions && showsActions ? 0 : 1)
-        }
-        .padding(Theme.Metrics.groupHeaderInsets)
-        // An overlay rather than another element in the stack. Inserting the
-        // buttons on hover would re-truncate the path and shift the row under
-        // the pointer, which reads as the row jumping.
-        .overlay(alignment: .trailing) {
-            if showsHoverActions, showsActions {
-                // On the surface colour, so a long name running under the buttons
-                // is covered rather than drawn through them.
+            if showsHoverActions, isHovering || forcesHover {
                 actions
-                    .padding(.leading, 6)
-                    .background(Theme.sidebarBackground)
-                    .padding(.trailing, Theme.Metrics.headerActionsInset)
+            } else {
+                Text(group.project.displayPath)
+                    .font(.portSubtitle)
+                    .foregroundStyle(Theme.tertiaryText)
+                    .lineLimit(1)
+                    .truncationMode(.head)
+                    .frame(minWidth: Theme.Metrics.pathMinWidth, alignment: .trailing)
             }
         }
+        .padding(Theme.Metrics.groupHeaderInsets)
         .contentShape(Rectangle())
-        .onHover { hovering in
-            withAnimation(.easeOut(duration: 0.12)) { isHovering = hovering }
-        }
+        .onHover { isHovering = $0 }
         .popover(isPresented: $isPickingIcon, arrowEdge: .bottom) {
             IconPickerView(
                 group: group,
@@ -115,6 +103,7 @@ struct ProjectSectionView: View {
             }
         }
         .fixedSize()
+        .padding(-Theme.Metrics.headerActionOutset)
     }
 
     private var services: some View {
@@ -129,8 +118,6 @@ struct ProjectSectionView: View {
             )
         }
     }
-
-    private var showsActions: Bool { isHovering || forcesHover }
 
     /// Assets are scanned when the menu item is chosen rather than on every
     /// redraw, because the popover reappears every two seconds.
